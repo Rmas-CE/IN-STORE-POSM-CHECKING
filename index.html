@@ -80,6 +80,9 @@ select:disabled{opacity:.5}
 .ovr button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:8px 12px;font:600 13px var(--body);cursor:pointer}
 .ovr button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .geo button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:6px 10px;font:600 12.5px var(--body);cursor:pointer;white-space:nowrap}
+.pre{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;line-height:1.4;border-radius:8px;padding:9px 11px;margin-top:10px;background:var(--accent-soft);border:1px solid var(--accent)}
+.pre span{flex:1 1 220px;min-width:0}
+.pre button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:6px 10px;font:600 12.5px var(--body);cursor:pointer;white-space:nowrap}
 .addr{font-size:12px;color:var(--muted);margin-top:6px}
 select option:disabled{color:#9aa7ad}
 .cov{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
@@ -212,6 +215,7 @@ td img{width:40px;height:40px;object-fit:cover;border-radius:5px;display:block}
       <label class="f">Store<select id="selStore" disabled></select></label>
     </div>
     <div class="addr" id="addr" hidden></div>
+    <div class="pre" id="pre" hidden></div>
     <div class="prof" id="prof" hidden>
       <div><div class="lab">Store Grade</div><div class="pick" id="pickGrade"></div></div>
       <div><div class="lab">Promoter</div><div class="pick" id="pickProm"></div></div>
@@ -525,16 +529,42 @@ function renderCoverage(){
     <small>${need?`${need} more store${need>1?"s":""} to reach the ${COVERAGE_TARGET}% target.`:`${COVERAGE_TARGET}% target reached. Visited stores have a ✓ in the list.`}</small>`;
 }
 
-function resetEntries(keep){entries={};noDisp={};$("storeRemarks").value="";
+/* ===== CARRY-OVER: next visit starts from the store's last answers; the TS only changes what's different ===== */
+let prefill=null; // {sig, at, ts} — sig = answers exactly as loaded (unchanged = nothing new to lose)
+const ansSig=()=>JSON.stringify([entries,noDisp,$("storeRemarks").value.trim()]);
+function loadLast(last){
+  const has=(bu,code)=>(MODELS[bu]||[]).some(m=>m[0]===code);
+  (last.items||[]).forEach(i=>{
+    if(i.status==="ND"){if(BUS.some(b=>b.k===i.bu))noDisp[i.bu]=true;return;}
+    if(!has(i.bu,i.code)||!ST[i.status])return; // model removed from the list since then
+    // Photos are never carried over: Incomplete / No POSM Stock needs a fresh photo from this visit
+    entries[i.bu+"|"+i.code]={s:i.status,r:i.remarks||"",photo:"",tvbg:i.tvbg||"",spop:i.spop||""};
+  });
+  $("storeRemarks").value=last.remarks||"";
+  prefill={sig:ansSig(),at:last.at,ts:last.ts};
+}
+function resetEntries(keep){entries={};noDisp={};$("storeRemarks").value="";prefill=null;
   const last=[...reports].sort((a,b)=>b.id-a.id).find(r=>r.store===sel.store);
-  sel.grade=last?.grade||"";sel.prom=last?.prom||"";$("prof").classList.remove("missing");render();}
+  sel.grade=last?.grade||"";sel.prom=last?.prom||"";
+  if(last&&sel.store)loadLast(last);
+  $("prof").classList.remove("missing");render();}
+function renderPrefill(){
+  const el=$("pre");if(!prefill||!sel.store){el.hidden=true;return;}
+  const d=new Date(prefill.at),when=d.toLocaleDateString("en-PH",{month:"short",day:"numeric"});
+  const needPhoto=Object.values(entries).filter(e=>NEEDS_PHOTO(e.s)&&!e.photo).length;
+  el.hidden=false;
+  el.innerHTML=`<span>📋 <b>Your last answers (${esc(when)} visit) are loaded.</b> Check each BU and change only what's different today.${needPhoto?` <b>${needPhoto}</b> Incomplete / No POSM Stock model${needPhoto>1?"s need":" needs"} a new photo.`:""}</span><button type="button" id="preClear">Start blank</button>`;
+}
+$("pre").addEventListener("click",e=>{if(e.target.id!=="preClear")return;
+  if(!confirm("Clear the loaded answers and start this store from blank?"))return;
+  entries={};noDisp={};$("storeRemarks").value="";prefill=null;render();saveDraft();});
 
 /* ===== DRAFT AUTO-SAVE (answers survive reloads / camera / app switching) ===== */
-const hasAnswers=()=>Object.keys(entries).length>0||Object.keys(noDisp).some(b=>noDisp[b])||!!$("storeRemarks").value.trim();
+const hasAnswers=()=>(Object.keys(entries).length>0||Object.keys(noDisp).some(b=>noDisp[b])||!!$("storeRemarks").value.trim())&&!(prefill&&prefill.sig===ansSig());
 let draftT=null,draftReady=false;
 function saveDraft(){if(!draftReady)return;clearTimeout(draftT);draftT=setTimeout(async()=>{
   if(!sel.store||!hasAnswers()){await DB.clearDraft();return;}
-  const ok=await DB.putDraft({sel:{...sel},entries,noDisp,remarks:$("storeRemarks").value,at:Date.now()});
+  const ok=await DB.putDraft({sel:{...sel},entries,noDisp,remarks:$("storeRemarks").value,prefill,at:Date.now()});
   if(!ok&&!saveDraft.warned){saveDraft.warned=true;toast("Phone storage is full. Answers can't be auto-saved — free up space.");}
 },300);}
 async function restoreDraft(){
@@ -544,13 +574,13 @@ async function restoreDraft(){
   sel={...sel,...d.sel};entries=d.entries||{};noDisp=d.noDisp||{};
   fillRegion();$("selRegion").value=sel.region;fillTS();fillStore();
   if(sel.store!==d.sel.store){sel.store=d.sel.store;$("selStore").value=sel.store;} // keep even if GPS hasn't locked yet
-  $("storeRemarks").value=d.remarks||"";
+  $("storeRemarks").value=d.remarks||"";prefill=d.prefill||null;
   toast(`Your unfinished report for ${sel.store} was restored.`);return true;
 }
 // Ask before throwing away answers when the TS changes Region / TS / Store
 function confirmDiscard(){return !hasAnswers()||confirm(`You have unsent answers for ${sel.store}. Switch and clear them?`);}
 addEventListener("beforeunload",e=>{if(hasAnswers()){e.preventDefault();e.returnValue="";}});
-addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&draftReady&&sel.store&&hasAnswers())DB.putDraft({sel:{...sel},entries,noDisp,remarks:$("storeRemarks").value,at:Date.now()});});
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&draftReady&&sel.store&&hasAnswers())DB.putDraft({sel:{...sel},entries,noDisp,remarks:$("storeRemarks").value,prefill,at:Date.now()});});
 function renderProfile(){
   $("prof").hidden=!sel.store;
   $("pickGrade").innerHTML=GRADES.map(g=>`<button type="button" data-v="${g}" aria-pressed="${sel.grade===g}">${g}</button>`).join("");
@@ -651,7 +681,7 @@ function renderTally(){
   saveDraft();
 }
 function unanswered(){return BUS.map(b=>b.k).filter(b=>!noDisp[b]&&!Object.keys(entries).some(k=>k.startsWith(b+"|")));}
-function render(){renderGeo();renderProfile();renderCoverage();renderBU();renderModels();renderTally();}
+function render(){renderPrefill();renderGeo();renderProfile();renderCoverage();renderBU();renderModels();renderTally();}
 function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800);}
 
 /* ===== SUBMIT ===== */
