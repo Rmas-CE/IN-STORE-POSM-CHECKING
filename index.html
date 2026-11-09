@@ -71,6 +71,14 @@ select:disabled{opacity:.5}
 .geo.ok b{color:var(--ok)}
 .geo.bad{background:var(--bad-soft);border-color:var(--bad)}
 .geo.bad b{color:var(--bad)}
+.geo .full,.geo details{flex:1 1 100%}
+.geo details summary{cursor:pointer;font-weight:600}
+.geo ol{margin:6px 0 6px 18px;padding:0;display:flex;flex-direction:column;gap:4px}
+.geo a{color:inherit}
+.ovr{border:1px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 11px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.ovr .row2{display:flex;gap:8px;justify-content:flex-end}
+.ovr button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:8px 12px;font:600 13px var(--body);cursor:pointer}
+.ovr button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .geo button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:6px 10px;font:600 12.5px var(--body);cursor:pointer;white-space:nowrap}
 .addr{font-size:12px;color:var(--muted);margin-top:6px}
 select option:disabled{color:#9aa7ad}
@@ -192,6 +200,12 @@ td img{width:40px;height:40px;object-fit:cover;border-radius:5px;display:block}
   <section class="step">
     <h2><i>1</i>Store</h2>
     <div class="geo" id="geo" role="status"><span>📍 Finding your location…</span></div>
+    <div class="ovr" id="ovr" hidden>
+      <div><b>Pick your store manually.</b> Use this only if you are inside the store. Your GPS position is saved with the report and RMAS will check it.</div>
+      <label class="f">Store<select id="ovrStore"></select></label>
+      <label class="f">Reason<select id="ovrReason"><option value="">Select reason</option><option>Weak GPS inside the mall</option><option>Store pin in the list is wrong</option><option>Store moved / new address</option><option>Other</option></select></label>
+      <div class="row2"><button type="button" id="ovrCancel">Cancel</button><button type="button" class="pri" id="ovrOk">Use this store</button></div>
+    </div>
     <div class="grid3">
       <label class="f">Region<select id="selRegion"></select></label>
       <label class="f">Trade Supervisor<select id="selTS" disabled></select></label>
@@ -315,33 +329,92 @@ function coordOf(s){if(!s)return null;let a=num(s[5]),b=num(s[6]);if(isNaN(a)||i
   return(a>=4&&a<=22&&b>=116&&b<=127)?[a,b]:null;}
 const hasGps=s=>!!coordOf(s);
 const storeDist=s=>{const c=coordOf(s);return GEO.state==="ok"&&c?distM(GEO.lat,GEO.lng,c[0],c[1]):null};
-// GPS inside malls is often off by 50–300 m. Allow the phone's reported accuracy on top of the radius (capped).
-const ACC_TOL=200;
+// GPS inside malls is often off by 50–500 m. Allow the phone's reported accuracy on top of the radius (capped).
+const ACC_TOL=500;
 const radiusNow=()=>RADIUS_M+Math.min(GEO.acc||0,ACC_TOL);
 // in = nasa loob ng radius · out = malayo · nogps = walang location ang store sa list · unknown = wala pang GPS ng phone
 function storeState(s){if(!hasGps(s))return"nogps";if(GEO.state!=="ok")return"unknown";return storeDist(s)<=radiusNow()?"in":"out";}
 const fmtDist=m=>m==null?"":m<1000?Math.round(m)+" m":(m/1000).toFixed(m<10000?1:0)+" km";
 let geoSig="",suggest=null;
+
+/* --- Browser / permission helpers --- */
+const UA=navigator.userAgent||"";
+const IS_IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const IS_SAMSUNG=/SamsungBrowser/i.test(UA);
+// Messenger / Facebook / Instagram / TikTok in-app browsers often block location completely
+const IN_APP=/FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(UA);
+let permState="unknown";
+function chromeIntent(){return`intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;}
+// Watch the permission: when the TS allows it in Settings and comes back, location starts by itself.
+async function initGeo(){
+  if(navigator.permissions&&navigator.permissions.query){
+    try{const p=await navigator.permissions.query({name:"geolocation"});permState=p.state;
+      p.onchange=()=>{permState=p.state;if(p.state==="granted")startGeo();else if(p.state==="denied"){GEO.state="denied";onGeo();}else renderGeo();};
+    }catch(e){}
+  }
+  if(permState==="denied"){GEO.state="denied";onGeo();return;}
+  // Not allowed yet: ask with a button tap (browsers auto-block sites that pop the question on load and get dismissed)
+  if(permState==="prompt"){GEO.state="ask";onGeo();return;}
+  startGeo(); // "granted" (or unknown on older phones) → start right away, no question
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible")return;
+  // Back from Settings: re-check and restart if location was blocked or stuck
+  if(GEO.state==="denied"||GEO.state==="error"||GEO.state==="unsupported"||(GEO.state==="ok"&&Date.now()-GEO.at>60000))initGeo();
+});
 function startGeo(){
   if(!("geolocation" in navigator)){GEO.state="unsupported";onGeo();return;}
   if(startGeo.id!=null)navigator.geolocation.clearWatch(startGeo.id);
   GEO.state=GEO.state==="ok"?"ok":"wait";renderGeo();
-  startGeo.id=navigator.geolocation.watchPosition(gotPos,geoErr,{enableHighAccuracy:true,maximumAge:15000,timeout:25000});
-  // Indoors the GPS chip often can't get a fix at all — also ask for Wi-Fi / cell-tower location
-  navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:20000});
+  startGeo.id=navigator.geolocation.watchPosition(gotPos,geoErr,{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+  // Indoors the GPS chip often can't get a fix at all — also ask for Wi-Fi / cell-tower location (fresh only)
+  navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:false,maximumAge:20000,timeout:20000});
 }
-// Keep the best recent fix: a new reading replaces the current one if it is more accurate,
-// or the current one is older than 45 s (so moving to another store still updates).
-function gotPos(p){const c=p.coords,now=Date.now();
-  if(GEO.state==="ok"&&GEO.at&&now-GEO.at<45000&&c.accuracy>GEO.acc*1.5&&c.accuracy>RADIUS_M)return;
-  GEO={state:"ok",lat:c.latitude,lng:c.longitude,acc:c.accuracy,at:now};onGeo();}
+// Keep the best recent fix. Old cached readings (e.g. from the jeep/road before entering the mall) are ignored,
+// and a good fix is not thrown away for a much worse one unless it is already 2 minutes old.
+function gotPos(p){const c=p.coords,now=Date.now(),t=Math.min(p.timestamp||now,now);
+  if(now-t>60000)return; // stale cached position
+  if(GEO.state==="ok"&&GEO.at){const age=t-GEO.at;
+    if(age<=0&&c.accuracy>=GEO.acc)return;
+    if(c.accuracy>GEO.acc*1.5&&c.accuracy>RADIUS_M&&age<120000)return;}
+  permState="granted";
+  GEO={state:"ok",lat:c.latitude,lng:c.longitude,acc:c.accuracy,at:t};onGeo();}
 function geoErr(e){
-  if(e.code===1){GEO.state="denied";onGeo();return;}
-  if(GEO.state!=="ok"){GEO.state="error";onGeo();}
-  // Timeout / no signal: try again with network location, and restart the watch in a bit
-  navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:false,maximumAge:120000,timeout:20000});
+  if(e.code===1){GEO.state="denied";permState="denied";onGeo();return;}
+  if(GEO.state!=="ok"){GEO.state=e.code===2?"off":"error";onGeo();}
+  // Timeout / no signal: try again with fresh network location, and restart the watch in a bit
+  navigator.geolocation.getCurrentPosition(gotPos,()=>{},{enableHighAccuracy:false,maximumAge:20000,timeout:20000});
   clearTimeout(geoErr.t);geoErr.t=setTimeout(startGeo,15000);
 }
+// Step-by-step help to unblock Location, for the phone/browser the TS is using
+function unblockSteps(){
+  if(IS_IOS)return`<ol><li>Open <b>Settings → Privacy &amp; Security → Location Services</b>: turn it <b>ON</b>, then tap <b>Safari Websites</b> → <b>While Using the App</b>.</li><li>Back in Safari, tap <b>aA</b> (left of the address) → <b>Website Settings</b> → <b>Location</b> → <b>Allow</b>.</li><li>Return to this page. It will reload your location by itself.</li></ol>`;
+  if(IS_SAMSUNG)return`<ol><li>Tap the <b>lock icon</b> 🔒 beside the address → <b>Permissions</b> → turn on <b>Location</b>. (Or ☰ Menu → Settings → Sites and downloads → Site permissions → Location.)</li><li>If it's still blocked: phone <b>Settings → Apps → Samsung Internet → Permissions → Location → Allow only while using the app</b>.</li><li>Make sure <b>Location</b> is ON in the quick settings (swipe down from the top).</li></ol>`;
+  return`<ol><li>Tap the <b>icon left of the address</b> (🔒 or ⓘ) → <b>Permissions</b> → <b>Location</b> → <b>Allow</b>. If you only see “Reset permissions”, tap it, then tap <b>Allow location</b> below.</li><li>If it's still blocked: phone <b>Settings → Apps → Chrome → Permissions → Location → Allow only while using the app</b>.</li><li>Make sure <b>Location</b> is ON in the quick settings (swipe down from the top).</li></ol>`;
+}
+const ALLOW_TIP=`When your phone asks, tap <b>Allow</b> / <b>While using the app</b> — <u>not</u> “Only this time” — so next time location turns on by itself.`;
+
+/* --- Manual store pick: TS is at the store but GPS / the store pin says otherwise. Flagged for RMAS. --- */
+let ovr=store("pec_ovr");if(ovr&&ovr.day!==new Date().toDateString())ovr=null;
+const ovrOk=()=>!!(ovr&&sel.store&&ovr.store===sel.store&&ovr.ts===sel.ts&&(GEO.state==="ok"||GEO.state==="error"||GEO.state==="off"));
+function curState(si){const st=storeState(si);return(st==="out"||st==="unknown")&&ovrOk()?"ovr":st;}
+const canOverride=()=>!!sel.ts&&(GEO.state==="ok"||GEO.state==="error"||GEO.state==="off");
+function openOvr(){
+  const list=myStores().filter(hasGps).map(s=>({s,d:storeDist(s)})).sort((a,b)=>(a.d??1e12)-(b.d??1e12)||a.s[2].localeCompare(b.s[2]));
+  $("ovrStore").innerHTML=`<option value="">Select the store you're in</option>`+list.map(x=>`<option value="${esc(x.s[2])}"${x.s[2]===sel.store?" selected":""}>${esc(x.s[2])}${x.d!=null?" · "+fmtDist(x.d):""}</option>`).join("");
+  $("ovrReason").value="";$("ovr").hidden=false;$("ovr").scrollIntoView({block:"center",behavior:"smooth"});
+}
+$("ovrCancel").onclick=()=>{$("ovr").hidden=true;};
+$("ovrOk").onclick=()=>{
+  const s=$("ovrStore").value,r=$("ovrReason").value;
+  if(!s||!r){toast("Pick the store and the reason.");return;}
+  if(s!==sel.store&&!confirmDiscard())return;
+  const changed=s!==sel.store;
+  ovr={store:s,ts:sel.ts,reason:r,day:new Date().toDateString()};store("pec_ovr",ovr);
+  sel.store=s;$("ovr").hidden=true;fillStore();if(changed)resetEntries();else render();
+  toast("Store selected manually. RMAS will verify this report.");
+};
+function undoOvr(){ovr=null;store("pec_ovr",null);if(storeState(storeInfo())!=="in"&&!hasAnswers())sel.store="";fillStore();render();}
 function onGeo(){
   // Refill the store list only when which stores are inside the radius changes (keeps the dropdown steady)
   const sig=GEO.state+"|"+STORES.filter(s=>storeState(s)==="in").map(s=>s[2]).join(",");
@@ -373,24 +446,33 @@ function autoPick(){
 }
 function renderGeo(){
   const el=$("geo"),acc=GEO.acc?` · GPS ±${Math.round(GEO.acc)} m`:"",btn=`<button type="button" id="geoRetry">Refresh location</button>`;
-  const si=storeInfo(),stt=sel.store?storeState(si):"";
+  const si=storeInfo(),stt=sel.store?curState(si):"";
+  const ovrBtn=canOverride()?`<button type="button" id="geoOvr">I'm at my store but it's greyed out</button>`:"";
+  const inApp=IN_APP?(IS_IOS?`<span class="full">⚠️ You opened this inside Messenger/Facebook, which blocks location. Tap <b>•••</b> (top right) → <b>Open in Safari</b>.</span>`
+    :`<span class="full">⚠️ You opened this inside Messenger/Facebook, which blocks location. <a href="${esc(chromeIntent())}"><b>Open in Chrome</b></a> instead.</span>`):"";
   let cls="",html="";
-  if(GEO.state==="wait"){html=`<span>📍 Finding your location… Make sure your phone's Location is on.</span>`;}
-  else if(GEO.state==="denied"){cls="bad";html=`<span><b>Location is blocked.</b> Allow Location for this site in your browser settings, then tap Refresh location. You need it to submit a report.</span>${btn}`;}
-  else if(GEO.state==="unsupported"||GEO.state==="error"){cls="bad";html=`<span><b>Can't get your location.</b> Turn on your phone's Location / GPS and try again.</span>${btn}`;}
+  if(GEO.state==="ask"){html=`<span>📍 <b>Turn on location to start.</b> The app checks that you're at the store. ${ALLOW_TIP}</span><button type="button" id="geoAsk">Allow location</button>${inApp}`;}
+  else if(GEO.state==="wait"){html=`<span>📍 Finding your location… Make sure your phone's Location is on.</span>${inApp}`;}
+  else if(GEO.state==="denied"){cls="bad";html=`<span><b>Location is blocked for this page.</b> You need it to submit a report. Fix it once and it will stay allowed:</span>${btn}${inApp}<details class="full" open><summary>How to allow location</summary>${unblockSteps()}<small>${ALLOW_TIP}</small></details>`;}
+  else if(GEO.state==="off"){cls="bad";html=`<span><b>Your phone's Location is off.</b> Swipe down from the top and turn on <b>Location</b>, then tap Refresh location.</span>${btn}${ovrBtn}${inApp}`;}
+  else if(GEO.state==="unsupported"||(GEO.state==="error"&&stt!=="ovr")){cls="bad";html=`<span><b>Can't get your location.</b> Turn on Location and Wi-Fi (Wi-Fi helps inside malls), step near the entrance, then tap Refresh location.</span>${btn}${ovrBtn}${inApp}`;}
+  else if(stt==="ovr"){html=`<span><b>Manual pick:</b> ${esc(sel.store)}${storeDist(si)!=null?` · ${fmtDist(storeDist(si))} from the store pin${acc}`:" · no GPS fix"}. Reason: ${esc(ovr.reason)}. RMAS will verify this report.</span><button type="button" id="geoUndo">Undo</button>`;}
   else if(!sel.store&&sel.ts&&inRange(myStores()).length){const m=inRange(myStores()),dn=doneToday(sel.ts),left=m.filter(x=>!dn.has(x.s[2])).length;
     cls="ok";html=`<span>${left?`<b>${m.length>1?m.length+" of your stores are nearby.":"Your store is nearby."}</b> Choose the store you're in from the Store list.`:`<b>Nearby store${m.length>1?"s":""} already reported today.</b> Go to your next store.`}</span>`;}
   else if(stt==="in"){cls="ok";html=`<span><b>You're at:</b> ${esc(sel.store)} (${fmtDist(storeDist(si))} away${acc})</span>`;}
   else if(stt==="nogps"){html=`<span><b>This store has no location in the list,</b> so your position can't be checked. The report will be flagged for RMAS to verify.</span>`;}
-  else if(suggest){html=`<span>None of your stores is within ${RADIUS_M} m. Nearest store: <b>${esc(suggest[2])}</b> (handled by ${esc(suggest[1])}).</span><button type="button" id="geoUse">Use this store</button>`;}
-  else if(GEO.acc>ACC_TOL+RADIUS_M){cls="bad";html=`<span><b>Your GPS signal is weak (±${Math.round(GEO.acc)} m),</b> so the app can't tell which store you're in. Turn on Wi-Fi and Location (High accuracy), step near the entrance or a window, then tap Refresh location.</span>${btn}`;}
+  else if(suggest){html=`<span>None of your stores is within ${RADIUS_M} m. Nearest store: <b>${esc(suggest[2])}</b> (handled by ${esc(suggest[1])}).</span><button type="button" id="geoUse">Use this store</button>${ovrBtn}`;}
+  else if(GEO.acc>ACC_TOL+RADIUS_M){cls="bad";html=`<span><b>Your GPS signal is weak (±${Math.round(GEO.acc)} m),</b> so the app can't tell which store you're in. Turn on Wi-Fi and Location (High accuracy), step near the entrance or a window, then tap Refresh location.</span>${btn}${ovrBtn}`;}
   else{const near=STORES.filter(s=>(!sel.ts||s[1]===sel.ts)&&hasGps(s)).map(s=>({s,d:storeDist(s)})).sort((a,b)=>a.d-b.d)[0];
-    cls="bad";html=`<span><b>You're not within ${RADIUS_M} m of a store.</b>${near?` Nearest: ${esc(near.s[2])} (${fmtDist(near.d)}).`:""} You can report once you're at the store.${acc}</span>${btn}`;}
+    cls="bad";html=`<span><b>You're not within ${RADIUS_M} m of a store.</b>${near?` Nearest: ${esc(near.s[2])} (${fmtDist(near.d)}).`:""} You can report once you're at the store.${acc}</span>${btn}${ovrBtn}`;}
   el.className="geo "+cls;el.innerHTML=html;
 }
 $("geo").addEventListener("click",e=>{
-  if(e.target.id==="geoRetry")startGeo();
-  if(e.target.id==="geoUse"&&suggest&&confirmDiscard()){sel.region=suggest[0];sel.ts=suggest[1];sel.store=suggest[2];store("pec_who",{region:sel.region,ts:sel.ts});suggest=null;fillRegion();fillTS();fillStore();resetEntries();}
+  const id=e.target.closest("button")?.id;
+  if(id==="geoRetry"||id==="geoAsk")startGeo();
+  if(id==="geoOvr")openOvr();
+  if(id==="geoUndo")undoOvr();
+  if(id==="geoUse"&&suggest&&confirmDiscard()){sel.region=suggest[0];sel.ts=suggest[1];sel.store=suggest[2];store("pec_who",{region:sel.region,ts:sel.ts});suggest=null;fillRegion();fillTS();fillStore();resetEntries();}
 });
 
 /* ===== MASTER LIST (Store / TS / Model) from Google Sheet, cached for offline ===== */
@@ -422,7 +504,7 @@ function fillStore(){
     .sort((a,b)=>ORDER[a.st]-ORDER[b.st]||(a.d??1e12)-(b.d??1e12)||a.s[2].localeCompare(b.s[2]));
   if(!st.some(x=>x.s[2]===sel.store)&&!hasAnswers())sel.store=""; // never drop the store while the TS is answering
   $("selStore").innerHTML=`<option value="">Select store</option>`+st.map(x=>{
-    const ok=x.st==="in"||x.st==="nogps",tag=x.st==="in"?` · ${fmtDist(x.d)} ✔`:x.st==="out"?` · ${fmtDist(x.d)}`:x.st==="nogps"?" · no store location":"";
+    const ok=x.st==="in"||x.st==="nogps"||(ovrOk()&&x.s[2]===sel.store),tag=x.st==="in"?` · ${fmtDist(x.d)} ✔`:x.st==="out"?` · ${fmtDist(x.d)}`:x.st==="nogps"?" · no store location":"";
     return `<option value="${esc(x.s[2])}"${ok?"":" disabled"}>${v.has(x.s[2])?"✓ ":""}${esc(x.s[2])}${tag}${dn.has(x.s[2])?" · done today":""}</option>`}).join("");
   $("selStore").disabled=!sel.ts;$("selStore").value=sel.store;
   const si=storeInfo();$("addr").hidden=!si[7];$("addr").textContent=si[7]?"📍 "+si[7]:"";
@@ -575,9 +657,9 @@ function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTime
 /* ===== SUBMIT ===== */
 $("submit").onclick=async()=>{
   if(submitting)return;
-  const si=storeInfo(),stt=storeState(si);
+  const si=storeInfo(),stt=curState(si);
   if(stt==="out"||stt==="unknown"){renderGeo();$("geo").scrollIntoView({block:"center",behavior:"smooth"});
-    toast(GEO.state==="ok"?`Can't submit: you're ${fmtDist(storeDist(si))} from the store. You must be within ${RADIUS_M} m.`:"Can't submit: your location is needed. Turn on Location and tap Refresh location.");return;}
+    toast(GEO.state==="ok"?`Can't submit: you're ${fmtDist(storeDist(si))} from the store. If you're really at the store, tap “I'm at my store but it's greyed out”.`:"Can't submit: your location is needed. Turn on Location and tap Refresh location.");return;}
   if(!sel.grade||!sel.prom){$("prof").classList.add("missing");toast("Select the Store Grade and With Promoter or NPS.");$("prof").scrollIntoView({block:"center",behavior:"smooth"});return;}
   const un=unanswered();
   if(un.length){sel.bu=un[0];onlyOn=false;render();$("buBtns").scrollIntoView({block:"center",behavior:"smooth"});
@@ -593,7 +675,7 @@ $("submit").onclick=async()=>{
     return{bu,code,desc:(MODELS[bu].find(m=>m[0]===code)||[])[1]||"",cat:catOf(k),status:e.s,remarks:e.r.trim(),photo:e.photo||"",photoAt:e.photoAt||"",tvbg:isTV(k)?e.tvbg||"":"",spop:isTV(k)?e.spop||"":""}});
   BUS.forEach(b=>{if(noDisp[b.k])items.push({bu:b.k,code:"",desc:"",cat:"",status:"ND",remarks:"No display",photo:"",photoAt:"",tvbg:"",spop:""});});
   const rep={id:Date.now(),at:new Date().toISOString(),region:sel.region,ts:sel.ts,store:sel.store,dealer:storeInfo()[3]||"",agency:storeInfo()[4]||"",grade:sel.grade,prom:sel.prom,remarks:$("storeRemarks").value.trim(),items,sync:"pending",
-    loc:stt==="in"?`Inside ${RADIUS_M}m`:"No store location",distM:stt==="in"?Math.round(storeDist(si)):"",
+    loc:stt==="in"?`Inside ${RADIUS_M}m`:stt==="ovr"?`Manual pick: ${ovr.reason}`:"No store location",distM:(stt==="in"||stt==="ovr")&&storeDist(si)!=null?Math.round(storeDist(si)):"",
     gpsLat:GEO.state==="ok"?+GEO.lat.toFixed(6):"",gpsLng:GEO.state==="ok"?+GEO.lng.toFixed(6):"",gpsAcc:GEO.state==="ok"?Math.round(GEO.acc):""};
   submitting=true;$("submit").disabled=true;
   const storeName=sel.store;
@@ -696,7 +778,7 @@ $("tabForm").onclick=()=>tab(false);$("tabHist").onclick=()=>tab(true);
   if(saved.region&&STORES.some(s=>s[0]===saved.region&&s[1]===saved.ts)){sel.region=saved.region;sel.ts=saved.ts;$("selRegion").value=sel.region;fillTS();fillStore();}
   await restoreDraft();draftReady=true;
   render();updateNet();syncAll();
-  startGeo();loadMaster();
+  initGeo();loadMaster();
 })();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
