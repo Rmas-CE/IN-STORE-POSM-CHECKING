@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fil">
+<html lang="en">
 <title>POSM Execution Dashboard</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta charset="utf-8">
@@ -108,6 +108,10 @@ tr.st:hover td{background:var(--surface-2)}
 tr.st td:first-child b::before{content:"▸ ";color:var(--muted)}
 tr.st.open td:first-child b::before{content:"▾ "}
 tr.fl>td{background:var(--surface-2);padding:10px 12px}
+tr.md{cursor:pointer}tr.md:hover td{background:var(--surface-2)}tr.md td:first-child code::before{content:"▸ ";color:var(--muted)}tr.md.open td:first-child code::before{content:"▾ "}
+tr.md code{font:600 12.5px var(--mono);white-space:nowrap}.mdreg .flbu,.mdreg li>span:first-child{min-width:0}.mdreg li>span:first-child{overflow-wrap:anywhere}.mdreg .pill{flex:none}.rgc{font:500 12.5px var(--mono);color:var(--muted)}.rgc b{color:var(--fg)}
+.mdreg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+@media (max-width:700px){.mdreg{position:sticky;left:12px;max-width:calc(100vw - 72px);grid-template-columns:1fr}}
 @media (max-width:700px){header{position:static}.flgrid{position:sticky;left:12px;max-width:calc(100vw - 72px)}}
 .flgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:900px){.flgrid{grid-template-columns:1fr}}
@@ -252,19 +256,19 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
 </header>
 
 <main><div class="wrap" id="dashView">
-  <div class="note" id="note">Sample reports ang nakikita, pero totoong TS, store at model list na. Kapag nilagay ang Apps Script URL sa DATA_URL, ang totoong report ng mga TS ang lalabas dito.</div>
+  <div class="note" id="note">Showing sample reports, but the TS, store and model lists are real. Once the Apps Script URL is set in DATA_URL, the actual TS reports will appear here.</div>
 
   <section class="tiles" id="tiles"></section>
 
   <section class="card">
-    <h2>Status ng mga naka-display na model <span id="mixSub"></span></h2>
+    <h2>Status of displayed models <span id="mixSub"></span></h2>
     <div class="stack" id="mix" role="img"></div>
     <div class="legend" id="mixLegend"></div>
   </section>
 
   <section class="two">
     <div class="card"><h2>Execution score per BU <span>(Complete + No POSM Stock) ÷ scored models</span></h2><div class="bars" id="byBU"></div>
-      <div class="sub">AV · TVBG at SPOP/EPOP</div><div class="bars" id="byAV"></div></div>
+      <div class="sub">AV · TVBG and SPOP/EPOP</div><div class="bars" id="byAV"></div></div>
     <div class="card"><h2>Score per store type</h2>
       <div class="sub" style="margin-top:0">Store Grade</div><div class="bars" id="byGrade"></div>
       <div class="sub">Promoter</div><div class="bars" id="byProm"></div>
@@ -272,12 +276,12 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
   </section>
 
   <section class="card">
-    <h2>Trade Supervisors <span>I-click ang TS para i-filter · ang guhit sa bar ay 80% visit target</span></h2>
+    <h2>Trade Supervisors <span>Click a TS to filter · the line on the bar is the 80% visit target</span></h2>
     <div class="tbl"><table id="tsTbl"></table></div>
   </section>
 
   <section class="card">
-    <h2>Kailangan ng aksyon <span id="actSub"></span></h2>
+    <h2>Needs action <span id="actSub"></span></h2>
     <div class="chips" id="actChips"></div>
     <div class="tbl"><table id="actTbl"></table></div>
     <button class="btn more" id="actMore" hidden>Show more</button>
@@ -286,7 +290,7 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
   <section class="card">
     <h2>Store flooring <span id="flSub"></span></h2>
     <div class="toolbar">
-      <input type="text" id="flSearch" placeholder="Hanapin ang store, TS o model…" aria-label="Search store flooring">
+      <input type="text" id="flSearch" placeholder="Search store, TS or model…" aria-label="Search store flooring">
       <button class="btn" id="flCopy">Copy flooring</button>
     </div>
     <div class="tbl"><table id="storeTbl"></table></div>
@@ -294,13 +298,24 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
   </section>
 
   <section class="card">
-    <h2>Hindi pa na-visit <span id="unvSub"></span></h2><div id="unv"></div>
+    <h2>Displayed models <span id="dmSub"></span></h2>
+    <div class="toolbar">
+      <input type="text" id="dmSearch" placeholder="Search model code or description…" aria-label="Search displayed models">
+      <select id="dmCat" aria-label="Category"></select>
+      <button class="btn" id="dmCopy">Copy model list</button>
+    </div>
+    <div class="tbl"><table id="dmTbl"></table></div>
+    <button class="btn more" id="dmMore" hidden>Show more</button>
+  </section>
+
+  <section class="card">
+    <h2>Not yet visited <span id="unvSub"></span></h2><div id="unv"></div>
   </section>
 </div>
 <div class="wrap adm" id="adminView" hidden style="padding-block:16px 40px">
   <section class="card" id="lockCard">
     <h2>Master List</h2>
-    <p class="meta" style="margin:0 0 10px">Dito ine-edit ang Store (kasama ang Latitude/Longitude), Trade Supervisor at Model. Makikita ng TS ang pagbabago sa susunod na buksan nila ang form.</p>
+    <p class="meta" style="margin:0 0 10px">Edit Stores (including Latitude/Longitude), Trade Supervisors and Models here. TS will see the changes the next time they open the form.</p>
     <form id="lockForm" class="toolbar" style="margin:0"><input type="password" id="admKey" placeholder="Admin password" autocomplete="current-password" aria-label="Admin password"><button class="btn pri" type="submit" id="lockBtn">Unlock</button></form>
     <div class="err" id="lockErr" hidden></div>
   </section>
@@ -317,25 +332,25 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
   <div class="fgrid">
     <label class="fld full">Store name<input id="sdStore" autocomplete="off"></label>
     <label class="fld">Region<select id="sdRegion"></select></label>
-    <label class="fld">Trade Supervisor<input id="sdTS" list="dlTS" autocomplete="off"><small>Mag-type ng bagong pangalan para sa bagong TS</small></label>
+    <label class="fld">Trade Supervisor<input id="sdTS" list="dlTS" autocomplete="off"><small>Type a new name to add a new TS</small></label>
     <label class="fld">Dealer<input id="sdDealer" list="dlDealer" autocomplete="off"></label>
     <label class="fld">Agency<select id="sdAgency"><option>PT</option><option>AMII</option></select></label>
     <label class="fld">Latitude<input id="sdLat" inputmode="decimal" placeholder="14.6977971" autocomplete="off"></label>
     <label class="fld">Longitude<input id="sdLng" inputmode="decimal" placeholder="120.9609159" autocomplete="off"></label>
     <label class="fld full">Address<input id="sdAddr" autocomplete="off"></label>
   </div>
-  <div class="meta">Pwedeng i-paste sa Latitude ang "14.6977, 120.9609" mula sa Google Maps; kusang mahahati ito. Walang location = hindi naka-lock ang store.</div>
+  <div class="meta">You can paste "14.6977, 120.9609" from Google Maps into Latitude; it will split automatically. No location = store is not location-locked.</div>
   <div class="err" id="sdErr" hidden></div>
-  <div class="dfoot"><button type="button" class="btn danger" id="sdDel">Delete</button><span class="sp"></span><a id="sdMap" class="btn" target="_blank" rel="noopener" hidden>Tingnan sa Map</a><button type="submit" class="btn pri" id="sdSave">Save</button></div>
+  <div class="dfoot"><button type="button" class="btn danger" id="sdDel">Delete</button><span class="sp"></span><a id="sdMap" class="btn" target="_blank" rel="noopener" hidden>View on Map</a><button type="submit" class="btn pri" id="sdSave">Save</button></div>
 </form></dialog>
 <dialog id="dlgTS"><form id="tdForm" novalidate>
   <div class="dhead"><b id="tdTitle">Trade Supervisor</b><button class="btn" type="button" data-close>Close</button></div>
   <div class="fgrid">
-    <label class="fld">Pangalan ng TS<input id="tdName" placeholder="APELYIDO, PANGALAN" autocomplete="off"></label>
-    <label class="fld">Region ng mga store<select id="tdRegion"></select></label>
+    <label class="fld">TS name<input id="tdName" placeholder="LAST NAME, FIRST NAME" autocomplete="off"></label>
+    <label class="fld">Store region<select id="tdRegion"></select></label>
   </div>
-  <div class="meta" id="tdHint">I-check ang mga store na hahawakan ng TS na ito. Malilipat sa kanya ang mga store na iche-check.</div>
-  <input id="tdSearch" class="inp" placeholder="Hanapin ang store…" style="margin-top:8px" autocomplete="off">
+  <div class="meta" id="tdHint">Tick the stores this TS will handle. Ticked stores will be reassigned to this TS.</div>
+  <input id="tdSearch" class="inp" placeholder="Search store…" style="margin-top:8px" autocomplete="off">
   <div class="ckl" id="tdList"></div>
   <div class="err" id="tdErr" hidden></div>
   <div class="dfoot"><span class="meta" id="tdCount"></span><span class="sp"></span><button type="submit" class="btn pri" id="tdSave">Save</button></div>
@@ -345,15 +360,15 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
   <div class="fgrid">
     <label class="fld">BU<select id="mdBU"><option>AV</option><option>HA</option><option>AC</option></select></label>
     <label class="fld">Model code<input id="mdCode" autocomplete="off" style="text-transform:uppercase"></label>
-    <label class="fld">Description<input id="mdDesc" autocomplete="off" placeholder='hal. 65" Neo QLED'></label>
-    <label class="fld">Category<input id="mdCat" list="dlCat" autocomplete="off"><small>VIDEO = TV (may TVBG at SPOP/EPOP na tanong)</small></label>
+    <label class="fld">Description<input id="mdDesc" autocomplete="off" placeholder='e.g. 65" Neo QLED'></label>
+    <label class="fld">Category<input id="mdCat" list="dlCat" autocomplete="off"><small>VIDEO = TV (asks TVBG and SPOP/EPOP)</small></label>
   </div>
   <div class="err" id="mdErr" hidden></div>
   <div class="dfoot"><button type="button" class="btn danger" id="mdDel">Delete</button><span class="sp"></span><button type="submit" class="btn pri" id="mdSave">Save</button></div>
 </form></dialog>
 <dialog id="dlgPhoto"><div class="dhead"><b id="photoCap"></b><button class="btn" data-close>Close</button></div><img id="photoImg" alt=""></dialog>
-<dialog id="dlgPaste"><div class="dhead"><b>Paste CSV mula sa TS form</b><button class="btn" data-close>Close</button></div>
-  <p style="margin:0 0 8px;color:var(--muted);font-size:13px">Sa TS form, pindutin ang Copy as CSV sa Submitted tab, tapos i-paste dito. Papalitan nito ang sample data.</p>
+<dialog id="dlgPaste"><div class="dhead"><b>Paste CSV from the TS form</b><button class="btn" data-close>Close</button></div>
+  <p style="margin:0 0 8px;color:var(--muted);font-size:13px">In the TS form, tap Copy as CSV on the Submitted tab, then paste it here. This replaces the sample data.</p>
   <textarea id="pasteBox" aria-label="CSV"></textarea>
   <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn pri" id="pasteGo">Load data</button></div>
 </dialog>
@@ -362,8 +377,8 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
 <script>
 if(/netlify\.app$/.test(location.hostname))document.body.classList.add("nl");
 /* ===== CONFIG ===== */
-const DATA_URL="https://script.google.com/macros/s/AKfycbzxdJqnCQ4lxm_wyAl7anvhhQ-fgYDVdAXujSXgMC63dPt_Zpylz93dMfF5B0s7pnV5/exec"; // Apps Script web app URL (parehong URL ng SYNC_URL sa TS form)
-const VIEW_KEY=""; // kung may VIEW_KEY sa Code.gs
+const DATA_URL="https://script.google.com/macros/s/AKfycbzxdJqnCQ4lxm_wyAl7anvhhQ-fgYDVdAXujSXgMC63dPt_Zpylz93dMfF5B0s7pnV5/exec"; // Apps Script web app URL (same URL as SYNC_URL in the TS form)
+const VIEW_KEY=""; // if Code.gs has a VIEW_KEY
 const TARGET=80;
 
 /* ===== DATA: WK42 TS store list + Samsung participating models ===== */
@@ -402,7 +417,7 @@ function sampleReports(){
       const pool=BUS.flatMap(bu=>MODELS[bu].map(m=>[bu,...m])),n=6+Math.floor(rnd()*12),used=new Set();
       for(let k=0;k<n;k++){const[bu,code,desc,cat]=pool[Math.floor(rnd()*pool.length)];if(used.has(code))continue;used.add(code);
         const r=rnd(),st=r<.62?"C":r<.76?"N":r<.92?"I":"O",tv=cat==="VIDEO";
-        const rem=st==="I"?["Kulang category topper","Walang info panel","Sira ang price tag","Walang body POD"][Math.floor(rnd()*4)]:st==="N"?"Walang stock ng POSM sa warehouse":st==="O"?"EOL unit":"";
+        const rem=st==="I"?["Missing category topper","No info panel","Damaged price tag","No body POD"][Math.floor(rnd()*4)]:st==="N"?"No POSM stock in warehouse":st==="O"?"EOL unit":"";
         items.push({bu,cat,code,desc,status:st,remarks:rem,photo:"",tvbg:tv?(rnd()<.8?"Yes":"No"):"",spop:tv?(rnd()<.7?"Yes":"No"):""});}
       if(!items.length)return;
       const day=1+Math.floor(rnd()*days),at=new Date(y,m,day,9+Math.floor(rnd()*8),Math.floor(rnd()*60));
@@ -426,8 +441,8 @@ async function load(){
       REPORTS=j.reports;source="live";
       $("src").textContent="Live · "+new Date().toLocaleTimeString("en-PH",{hour:"numeric",minute:"2-digit"});$("src").classList.add("live");$("note").hidden=true;
     }catch(e){
-      REPORTS=[];source="error";$("src").textContent="Hindi ma-connect";$("src").classList.remove("live");
-      $("note").hidden=false;$("note").textContent="Hindi makuha ang data mula sa Google Sheet. I-check ang signal, tapos pindutin ang Refresh.";
+      REPORTS=[];source="error";$("src").textContent="Cannot connect";$("src").classList.remove("live");
+      $("note").hidden=false;$("note").textContent="Cannot get data from the Google Sheet. Check your signal, then tap Refresh.";
     }
     buildFilters();render();renderAdmin();return;
   }
@@ -470,6 +485,7 @@ function scopeStores(latest){
 
 /* ===== RENDER ===== */
 let actFilter="I",actLimit=15,storeLimit=15,lastAct=[],lastSR=[],flQ="";const openFl=new Set();
+let mdQ="",mdCat="",mdLimit=20,lastMD=[],lastMDregs=[],lastMDn=0;const openMd=new Set();
 function render(){
   // latest report per store for the month (avoid double counting repeat visits)
   const inMonth=REPORTS.filter(r=>mKey(r.at)===F.month);
@@ -501,20 +517,20 @@ function render(){
   $("tiles").innerHTML=`
    <div class="tile"><span class="k">Execution score</span><span class="v" style="color:${sc===null?"var(--muted)":`var(--${{g:"ok",y:"warn",r:"bad",m:"muted"}[scoreCls(sc)]})`}">${pctTxt(sc)}</span><span class="s">${c.C+c.N} of ${c.C+c.N+c.I} scored models complete</span></div>
    <div class="tile"><span class="k">Store visits</span><span class="v">${cov}%</span><span class="s">${vCount} / ${stores.length} stores · target ${TARGET}%</span></div>
-   <div class="tile"><span class="k">TS on target</span><span class="v">${tsHit} / ${tsList.length}</span><span class="s">TS na naka-${TARGET}% visits</span></div>
-   <div class="tile"><span class="k">Incomplete</span><span class="v" style="color:${c.I?"var(--bad)":"var(--fg)"}">${c.I}</span><span class="s">models · ${c.N} pa ang No POSM Stock</span></div>`;
+   <div class="tile"><span class="k">TS on target</span><span class="v">${tsHit} / ${tsList.length}</span><span class="s">TS at ${TARGET}% visits</span></div>
+   <div class="tile"><span class="k">Incomplete</span><span class="v" style="color:${c.I?"var(--bad)":"var(--fg)"}">${c.I}</span><span class="s">models · plus ${c.N} No POSM Stock</span></div>`;
 
   /* status mix */
   const tot=c.C+c.N+c.I+c.O;
   $("mixSub").textContent=`${tot} models · ${latestG.length} reports · ${mName(F.month)}`;
   $("mix").setAttribute("aria-label",Object.keys(ST).map(k=>`${ST[k].n} ${c[k]}`).join(", "));
   $("mix").innerHTML=tot?Object.keys(ST).filter(k=>c[k]).map(k=>`<div style="flex:${c[k]};background:${ST[k].c}" title="${ST[k].n}: ${c[k]} (${Math.round(c[k]/tot*100)}%)"></div>`).join(""):`<div style="flex:1;background:var(--grid)"></div>`;
-  $("mixLegend").innerHTML=Object.keys(ST).map(k=>`<span><i style="background:${ST[k].c}"></i>${ST[k].n} <b>${c[k]}</b> <span style="color:var(--muted)">${tot?Math.round(c[k]/tot*100):0}%</span></span>`).join("")+`<span style="color:var(--muted)">CTN/EOL hindi kasama sa score</span>`;
+  $("mixLegend").innerHTML=Object.keys(ST).map(k=>`<span><i style="background:${ST[k].c}"></i>${ST[k].n} <b>${c[k]}</b> <span style="color:var(--muted)">${tot?Math.round(c[k]/tot*100):0}%</span></span>`).join("")+`<span style="color:var(--muted)">CTN/EOL not included in score</span>`;
 
   /* bars */
-  const barRows=(rows)=>rows.map(([lab,sub,p,title])=>`<div class="br" title="${esc(title)}"><span>${esc(lab)}<small>${esc(sub)}</small></span><div class="t"><div style="width:${p??0}%"></div></div><span class="n">${pctTxt(p)}</span></div>`).join("")||`<div class="empty">Walang data</div>`;
+  const barRows=(rows)=>rows.map(([lab,sub,p,title])=>`<div class="br" title="${esc(title)}"><span>${esc(lab)}<small>${esc(sub)}</small></span><div class="t"><div style="width:${p??0}%"></div></div><span class="n">${pctTxt(p)}</span></div>`).join("")||`<div class="empty">No data</div>`;
   const avItems=allItems.filter(i=>i.bu==="AV"&&i.tvbg);
-  $("byAV").innerHTML=(F.bu&&F.bu!=="AV")?`<div class="empty">Piliin ang AV o All BU</div>`:barRows([["tvbg","TVBG installed"],["spop","SPOP/EPOP playing"]].map(([f,l])=>{const y=avItems.filter(i=>i[f]==="Yes").length;return[l,`${y} of ${avItems.length} AV models`,avItems.length?Math.round(y/avItems.length*100):null,`${l}: ${y} Yes, ${avItems.length-y} No`]}));
+  $("byAV").innerHTML=(F.bu&&F.bu!=="AV")?`<div class="empty">Select AV or All BU</div>`:barRows([["tvbg","TVBG installed"],["spop","SPOP/EPOP playing"]].map(([f,l])=>{const y=avItems.filter(i=>i[f]==="Yes").length;return[l,`${y} of ${avItems.length} AV models`,avItems.length?Math.round(y/avItems.length*100):null,`${l}: ${y} Yes, ${avItems.length-y} No`]}));
   $("byBU").innerHTML=barRows(BUS.filter(b=>!F.bu||b===F.bu).map(b=>{const cc=cnt(allItems.filter(i=>i.bu===b));return[b,`${cc.C+cc.N+cc.I} scored models`,score(cc),`${b}: ${cc.C} Complete, ${cc.N} No POSM Stock, ${cc.I} Incomplete, ${cc.O} CTN/EOL`]}));
   const grpRows=(key,vals)=>vals.map(v=>{const rs=latestG.filter(r=>r[key]===v),cc=cnt(rs.flatMap(itemsOf));return[key==="grade"?"Grade "+v:v,`${rs.length} store${rs.length===1?"":"s"}`,score(cc),`${cc.C} Complete, ${cc.N} No POSM Stock, ${cc.I} Incomplete`]});
   $("byGrade").innerHTML=barRows(grpRows("grade",GRADES.filter(g=>!F.grade||g===F.grade)));
@@ -526,27 +542,27 @@ function render(){
     const cc=cnt(rs.flatMap(itemsOf));const last=rs.map(r=>r.at).sort().pop();
     return{t,region:st[0].region,n:st.length,v,cov:Math.round(v/st.length*100),cc,sc:score(cc),last};
   }).sort((a,b)=>(b.sc??-1)-(a.sc??-1)||b.cov-a.cov);
-  $("tsTbl").innerHTML=`<tr><th>Region</th><th>Trade Supervisor</th><th>Store visits</th><th class="num">Score</th><th>Status count</th><th>Huling report</th></tr>`+
+  $("tsTbl").innerHTML=`<tr><th>Region</th><th>Trade Supervisor</th><th>Store visits</th><th class="num">Score</th><th>Status count</th><th>Last report</th></tr>`+
    (tsRows.length?tsRows.map(r=>`<tr class="click" data-ts="${esc(r.t)}" data-region="${esc(r.region)}" tabindex="0"><td>${esc(r.region)}</td><td><b>${esc(r.t)}</b></td>
     <td><div class="cov"><div class="t"><div style="width:${r.cov}%;background:${r.cov>=TARGET?"var(--ok)":"var(--accent)"}"></div><i></i></div><b>${r.cov}%</b><span class="cnt" style="color:var(--muted)">${r.v}/${r.n}</span></div></td>
     <td class="num"><span class="pill ${scoreCls(r.sc)}">${pctTxt(r.sc)}</span></td>
     <td class="cnt"><span style="color:var(--ok)">${r.cc.C} C</span><span style="color:var(--warn)">${r.cc.N} NS</span><span style="color:var(--bad)">${r.cc.I} I</span><span style="color:var(--old)">${r.cc.O} EOL</span></td>
-    <td style="white-space:nowrap;color:var(--muted)">${r.last?fmtD(r.last):"Wala pa"}</td></tr>`).join(""):`<tr><td colspan="6" class="empty">Walang TS sa filter na ito</td></tr>`);
+    <td style="white-space:nowrap;color:var(--muted)">${r.last?fmtD(r.last):"None yet"}</td></tr>`).join(""):`<tr><td colspan="6" class="empty">No TS in this filter</td></tr>`);
 
   /* action list */
   const act=allItems.filter(i=>i.status==="I"||i.status==="N");
   const ac={I:act.filter(i=>i.status==="I").length,N:act.filter(i=>i.status==="N").length};
-  $("actSub").textContent=`${act.length} models na Incomplete o No POSM Stock`;
-  $("actChips").innerHTML=[["I","Incomplete",ac.I],["N","No POSM Stock",ac.N],["","Lahat",act.length]].map(([k,l,n])=>`<button data-k="${k}" aria-pressed="${actFilter===k}">${l} (${n})</button>`).join("");
+  $("actSub").textContent=`${act.length} models Incomplete or No POSM Stock`;
+  $("actChips").innerHTML=[["I","Incomplete",ac.I],["N","No POSM Stock",ac.N],["","All",act.length]].map(([k,l,n])=>`<button data-k="${k}" aria-pressed="${actFilter===k}">${l} (${n})</button>`).join("");
   lastAct=act.filter(i=>!actFilter||i.status===actFilter).sort((a,b)=>b.r.at.localeCompare(a.r.at));
   const shown=lastAct.slice(0,actLimit);
-  $("actTbl").innerHTML=`<tr><th>Photo</th><th>Store</th><th>BU</th><th>Model</th><th>Status</th><th>Remarks</th><th>Petsa</th></tr>`+
-   (shown.length?shown.map((i,ix)=>`<tr><td>${i.photo?`<img class="thumb" src="${esc(i.photo)}" alt="Photo ng ${esc(i.code)}" data-ix="${ix}">`:`<div class="nothumb">walang photo</div>`}</td>
+  $("actTbl").innerHTML=`<tr><th>Photo</th><th>Store</th><th>BU</th><th>Model</th><th>Status</th><th>Remarks</th><th>Date</th></tr>`+
+   (shown.length?shown.map((i,ix)=>`<tr><td>${i.photo?`<img class="thumb" src="${esc(i.photo)}" alt="Photo of ${esc(i.code)}" data-ix="${ix}">`:`<div class="nothumb">no photo</div>`}</td>
     <td><b>${esc(i.r.store)}</b><div style="color:var(--muted);font-size:12px">${esc(i.r.ts)} · Grade ${esc(i.r.grade||"–")}</div></td>
     <td>${esc(i.bu)}</td><td><span style="font-family:var(--mono);font-size:12.5px">${esc(i.code)}</span><div style="color:var(--muted);font-size:12px">${esc(i.desc)}</div>${i.bu==="AV"&&i.tvbg?`<div style="font-size:11.5px;color:var(--muted)">TVBG ${esc(i.tvbg)} · SPOP/EPOP ${esc(i.spop)}</div>`:""}</td>
     <td><span class="pill ${ST[i.status].p}">${ST[i.status].n}</span></td><td>${esc(i.remarks)}</td><td style="white-space:nowrap;color:var(--muted)">${fmtD(i.r.at)}</td></tr>`).join("")
-   :`<tr><td colspan="7" class="empty">Walang Incomplete o No POSM Stock. Ayos!</td></tr>`);
-  $("actMore").hidden=lastAct.length<=actLimit;$("actMore").textContent=`Show more (${lastAct.length-actLimit} pa)`;
+   :`<tr><td colspan="7" class="empty">No Incomplete or No POSM Stock. All good!</td></tr>`);
+  $("actMore").hidden=lastAct.length<=actLimit;$("actMore").textContent=`Show more (${lastAct.length-actLimit} more)`;
 
   /* store flooring: every model the TS ticked as displayed, merged across the month's reports */
   const q=flQ.trim().toLowerCase();
@@ -555,23 +571,49 @@ function render(){
   sr.sort((a,b)=>a.r.store.localeCompare(b.r.store));
   lastSR=sr;
   const totM=sr.reduce((a,x)=>a+x.its.length,0);
-  $("flSub").textContent=`${sr.length} store${sr.length===1?"":"s"} · ${totM} naka-display na model · i-click ang store para makita ang mga model`;
+  $("flSub").textContent=`${sr.length} store${sr.length===1?"":"s"} · ${totM} displayed models · click a store to see its models`;
   const flDetail=x=>`<div class="flgrid">${BUS.filter(b=>x.bu[b]||ndOf(x.r,b)).map(b=>{if(!x.bu[b])return `<div class="flbu"><h4>${b}</h4><span class="pill o">No display</span></div>`;
       const cats={};x.its.filter(i=>i.bu===b).forEach(i=>(cats[i.cat||"Others"]=cats[i.cat||"Others"]||[]).push(i));
-      return `<div class="flbu"><h4>${b} · ${x.bu[b]}</h4>${Object.entries(cats).map(([c,l])=>`<div class="cat">${esc(c)} · ${l.length}</div><ul>${l.sort((a,b)=>a.code.localeCompare(b.code)).map(i=>`<li><span><code>${esc(i.code)}</code>${i.desc?`<small>${esc(i.desc)}</small>`:""}${i.tvbg?`<small>TVBG ${esc(i.tvbg)} · SPOP/EPOP ${esc(i.spop)}</small>`:""}</span><span class="pill ${ST[i.status]?.p||"m"}">${ST[i.status]?.n||esc(i.status)}</span></li>`).join("")}</ul>`).join("")}</div>`}).join("")||`<div class="empty">Walang model</div>`}</div>`;
+      return `<div class="flbu"><h4>${b} · ${x.bu[b]}</h4>${Object.entries(cats).map(([c,l])=>`<div class="cat">${esc(c)} · ${l.length}</div><ul>${l.sort((a,b)=>a.code.localeCompare(b.code)).map(i=>`<li><span><code>${esc(i.code)}</code>${i.desc?`<small>${esc(i.desc)}</small>`:""}${i.tvbg?`<small>TVBG ${esc(i.tvbg)} · SPOP/EPOP ${esc(i.spop)}</small>`:""}</span><span class="pill ${ST[i.status]?.p||"m"}">${ST[i.status]?.n||esc(i.status)}</span></li>`).join("")}</ul>`).join("")}</div>`}).join("")||`<div class="empty">No models</div>`}</div>`;
   $("storeTbl").innerHTML=`<tr><th>Store</th><th>Grade</th><th>Promoter</th>${BUS.filter(b=>!F.bu||b===F.bu).map(b=>`<th class="num">${b}</th>`).join("")}<th class="num">Total</th><th class="num">Score</th></tr>`+
    (sr.length?sr.slice(0,storeLimit).map(x=>{const k=x.r.ts+"|"+x.r.store,open=openFl.has(k);
     return `<tr class="st${open?" open":""}" data-k="${esc(k)}" tabindex="0"><td><b>${esc(x.r.store)}</b><div style="color:var(--muted);font-size:12px">${esc(x.r.ts)} · ${fmtD(x.r.at)}</div>${locLine(x.r)}${x.r.remarks?`<div style="font-size:12px">${esc(x.r.remarks)}</div>`:""}</td>
     <td>${esc(x.r.grade||"–")}</td><td style="white-space:nowrap">${esc(x.r.prom||"–")}</td>${BUS.filter(b=>!F.bu||b===F.bu).map(b=>`<td class="num">${x.bu[b]||(ndOf(x.r,b)?`<span class="pill o">No display</span>`:"–")}</td>`).join("")}<td class="num"><b>${x.its.length}</b></td><td class="num"><span class="pill ${scoreCls(x.sc)}">${pctTxt(x.sc)}</span></td></tr>
     ${open?`<tr class="fl"><td colspan="${6+(F.bu?1:BUS.length)-1}">${flDetail(x)}</td></tr>`:""}`}).join("")
-   :`<tr><td colspan="8" class="empty">${q?"Walang tugma sa hinahanap":"Wala pang report"}</td></tr>`);
-  $("storeMore").hidden=sr.length<=storeLimit;$("storeMore").textContent=`Show more (${sr.length-storeLimit} pa)`;
+   :`<tr><td colspan="8" class="empty">${q?"No matches found":"No reports yet"}</td></tr>`);
+  $("storeMore").hidden=sr.length<=storeLimit;$("storeMore").textContent=`Show more (${sr.length-storeLimit} more)`;
+
+  /* displayed models: how many stores display each model, overall and per region */
+  const mq=mdQ.trim().toLowerCase(),M={};
+  latestG.forEach(r=>itemsOf(r).forEach(i=>{const k=i.bu+"|"+i.code;
+    const m=M[k]||(M[k]={k,bu:i.bu,code:i.code,desc:i.desc||"",cat:i.cat||"Others",st:[],reg:{},c:{C:0,N:0,I:0,O:0}});
+    if(!m.desc&&i.desc)m.desc=i.desc;m.st.push({r,i});m.reg[r.region]=(m.reg[r.region]||0)+1;if(m.c[i.status]!==undefined)m.c[i.status]++;}));
+  const allM=Object.values(M),cats=uniq(allM.map(m=>m.cat)).sort();
+  if(mdCat&&!cats.includes(mdCat))mdCat="";
+  $("dmCat").innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");$("dmCat").value=mdCat;
+  let ml=allM.filter(m=>(!mdCat||m.cat===mdCat)&&(!mq||(m.code+" "+m.desc).toLowerCase().includes(mq)));
+  ml.sort((a,b)=>b.st.length-a.st.length||a.code.localeCompare(b.code));
+  lastMD=ml;
+  const nS=latestG.length,regs=F.region?[]:REGIONS.filter(g=>latestG.some(r=>r.region===g)).concat(uniq(latestG.map(r=>r.region)).filter(g=>!REGIONS.includes(g)));
+  lastMDregs=regs;lastMDn=nS;
+  $("dmSub").textContent=`${ml.length} models · ${nS} visited stores${F.region?" in "+F.region:" · all regions"} · click a model to see its stores`;
+  const ncol=5+regs.length;
+  const mdDetail=m=>{const g={};m.st.forEach(x=>(g[x.r.region]=g[x.r.region]||[]).push(x));
+    return `<div class="mdreg">${Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([rg,l])=>`<div class="flbu"><h4>${esc(rg)} · ${l.length}</h4><ul>${l.sort((a,b)=>a.r.store.localeCompare(b.r.store)).map(x=>`<li><span>${esc(x.r.store)}<small>${esc(x.r.ts)}${x.i.tvbg?` · TVBG ${esc(x.i.tvbg)} · SPOP/EPOP ${esc(x.i.spop)}`:""}</small></span><span class="pill ${ST[x.i.status]?.p||"m"}">${ST[x.i.status]?.n||esc(x.i.status)}</span></li>`).join("")}</ul></div>`).join("")}</div>`;};
+  $("dmTbl").innerHTML=`<tr><th>Model</th><th>BU</th><th>Category</th><th class="num">Stores</th><th class="num">% of stores</th>${regs.map(g=>`<th class="num">${esc(g)}</th>`).join("")}</tr>`+
+   (ml.length?ml.slice(0,mdLimit).map(m=>{const open=openMd.has(m.k),p=nS?Math.round(m.st.length/nS*100):0;
+    return `<tr class="md${open?" open":""}" data-k="${esc(m.k)}" tabindex="0" title="${m.c.C} Complete · ${m.c.N} No POSM Stock · ${m.c.I} Incomplete · ${m.c.O} CTN/EOL"><td><code>${esc(m.code)}</code><div style="color:var(--muted);font-size:12px">${esc(m.desc)}</div></td>
+    <td>${esc(m.bu)}</td><td style="white-space:nowrap">${esc(m.cat)}</td><td class="num"><b>${m.st.length}</b></td><td class="num" style="color:var(--muted)">${p}%</td>
+    ${regs.map(g=>`<td class="num rgc">${m.reg[g]?`<b>${m.reg[g]}</b>`:"–"}</td>`).join("")}</tr>
+    ${open?`<tr class="fl"><td colspan="${ncol}">${mdDetail(m)}</td></tr>`:""}`}).join("")
+   :`<tr><td colspan="${ncol}" class="empty">${mq||mdCat?"No matches found":"No reports yet"}</td></tr>`);
+  $("dmMore").hidden=ml.length<=mdLimit;$("dmMore").textContent=`Show more (${ml.length-mdLimit} more)`;
 
   /* unvisited */
   const un=stores.filter(s=>!visited.has(s.store));
   $("unvSub").textContent=`${un.length} store${un.length===1?"":"s"} · ${mName(F.month)}`;
   const g={};un.forEach(s=>(g[s.ts]=g[s.ts]||[]).push(s.store));
-  $("unv").innerHTML=Object.keys(g).length?`<div class="tbl"><table><tr><th>Trade Supervisor</th><th class="num">Hindi pa na-visit</th></tr>${Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([t,l])=>`<tr><td><details><summary style="color:var(--fg)">${esc(t)}</summary><div class="unv" style="margin-top:6px">${l.map(x=>`<span>${esc(x)}</span>`).join("")}</div></details></td><td class="num" style="vertical-align:top">${l.length}</td></tr>`).join("")}</table></div>`:`<div class="empty">Na-visit na lahat ng store.</div>`;
+  $("unv").innerHTML=Object.keys(g).length?`<div class="tbl"><table><tr><th>Trade Supervisor</th><th class="num">Not yet visited</th></tr>${Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([t,l])=>`<tr><td><details><summary style="color:var(--fg)">${esc(t)}</summary><div class="unv" style="margin-top:6px">${l.map(x=>`<span>${esc(x)}</span>`).join("")}</div></details></td><td class="num" style="vertical-align:top">${l.length}</td></tr>`).join("")}</table></div>`:`<div class="empty">All stores have been visited.</div>`;
 }
 
 /* ===== INTERACTIONS ===== */
@@ -588,7 +630,18 @@ $("flCopy").onclick=()=>{
   const rows=[["Region","Trade Supervisor","Store","Dealer","Agency","Store Grade","Promoter","Latitude","Longitude","BU","Category","Model","Description","Status","TVBG","SPOP/EPOP","Location Check","Distance (m)","Last Report"]];
   lastSR.forEach(x=>x.its.forEach(i=>rows.push([x.r.region,x.r.ts,x.r.store,x.r.dealer||"",agOf(x.r),x.r.grade||"",x.r.prom||"",(SI[x.r.store]||[])[5]??"",(SI[x.r.store]||[])[6]??"",i.bu,i.cat||"",i.code,i.desc||"",ST[i.status]?.n||(i.status==="ND"?"No display":i.status),i.tvbg||"",i.spop||"",x.r.loc||"",x.r.distM??"",x.r.at])));
   const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
-  navigator.clipboard.writeText(csv).then(()=>toast(`Na-copy ang flooring ng ${lastSR.length} store (${rows.length-1} models). I-paste sa Excel.`),()=>toast("Hindi ma-copy sa device na ito."));
+  navigator.clipboard.writeText(csv).then(()=>toast(`Copied flooring of ${lastSR.length} stores (${rows.length-1} models). Paste into Excel.`),()=>toast("Cannot copy on this device."));
+};
+$("dmSearch").oninput=e=>{mdQ=e.target.value;mdLimit=20;render();};
+$("dmCat").onchange=e=>{mdCat=e.target.value;mdLimit=20;render();};
+$("dmMore").onclick=()=>{mdLimit+=30;render();};
+$("dmTbl").addEventListener("click",e=>{const tr=e.target.closest("tr.md");if(!tr)return;const k=tr.dataset.k;openMd.has(k)?openMd.delete(k):openMd.add(k);render();});
+$("dmTbl").addEventListener("keydown",e=>{if(e.key==="Enter")e.target.closest("tr.md")?.click();});
+$("dmCopy").onclick=()=>{
+  const regs=lastMDregs,rows=[["Model","Description","BU","Category","Stores Displayed","% of Visited Stores",...regs,"Complete","No POSM Stock","Incomplete","CTN/EOL","Month",F.region?"Region":"Scope"]];
+  lastMD.forEach(m=>rows.push([m.code,m.desc,m.bu,m.cat,m.st.length,lastMDn?Math.round(m.st.length/lastMDn*100)+"%":"",...regs.map(g=>m.reg[g]||0),m.c.C,m.c.N,m.c.I,m.c.O,mName(F.month),F.region||"All regions"]));
+  const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  navigator.clipboard.writeText(csv).then(()=>toast(`Copied ${lastMD.length} models. Paste into Excel.`),()=>toast("Cannot copy on this device."));
 };
 $("actTbl").addEventListener("click",e=>{const im=e.target.closest("img.thumb");if(!im)return;const i=lastAct[+im.dataset.ix];
   $("photoImg").src=i.photo;$("photoCap").textContent=`${i.r.store} · ${i.code} · ${ST[i.status].n}`;$("dlgPhoto").showModal();});
@@ -597,13 +650,13 @@ $("btnRefresh").onclick=()=>{source=source==="csv"&&!DATA_URL?"csv":source;load(
 $("btnPaste").onclick=()=>$("dlgPaste").showModal();
 $("pasteGo").onclick=()=>{
   const rows=parseCSV($("pasteBox").value.trim());
-  if(rows.length<2){toast("Walang nabasang data. I-paste ang buong CSV kasama ang header.");return;}
+  if(rows.length<2){toast("No data found. Paste the whole CSV including the header.");return;}
   const h=rows[0],ix=n=>h.indexOf(n),map={};
   rows.slice(1).forEach(v=>{if(v.length<5)return;const key=v[ix("Date")]+"|"+v[ix("Store")];
     if(!map[key])map[key]={id:key,at:v[ix("Date")],region:v[ix("Region")],ts:v[ix("Trade Supervisor")],store:v[ix("Store")],grade:v[ix("Store Grade")]||"",prom:v[ix("Promoter")]||"",remarks:v[ix("Store Remarks")]||"",items:[]};
     map[key].items.push({bu:v[ix("BU")],code:v[ix("Model")],desc:v[ix("Description")],status:ST_FROM_TEXT[v[ix("Status")]]||"I",tvbg:v[ix("TVBG")]||"",spop:v[ix("SPOP/EPOP")]||"",remarks:v[ix("Model Remarks")]||"",photo:""});});
   REPORTS=Object.values(map);source="csv";$("src").textContent="Pasted CSV";$("note").hidden=true;
-  $("dlgPaste").close();F.month="";buildFilters();render();toast(`${REPORTS.length} report ang na-load.`);
+  $("dlgPaste").close();F.month="";buildFilters();render();toast(`${REPORTS.length} reports loaded.`);
 };
 function parseCSV(t){const out=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];
   if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
@@ -613,7 +666,7 @@ $("btnCsv").onclick=()=>{
   const rows=[["Date","Region","Trade Supervisor","Store","Store Grade","Promoter","BU","Model","Description","Status","TVBG","SPOP/EPOP","Model Remarks","Store Remarks","Photo URL"]];
   REPORTS.filter(r=>mKey(r.at)===F.month).forEach(r=>r.items.forEach(i=>rows.push([r.at,r.region,r.ts,r.store,r.grade,r.prom,i.bu,i.code,i.desc,ST[i.status]?.n||(i.status==="ND"?"No display":i.status),i.tvbg||"",i.spop||"",i.remarks,r.remarks,i.photo&&!i.photo.startsWith("data:")?i.photo:""])));
   const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
-  navigator.clipboard.writeText(csv).then(()=>toast(`Na-copy ang ${rows.length-1} rows ng ${mName(F.month)}. I-paste sa Excel.`),()=>toast("Hindi ma-copy sa device na ito."));
+  navigator.clipboard.writeText(csv).then(()=>toast(`Copied ${rows.length-1} rows for ${mName(F.month)}. Paste into Excel.`),()=>toast("Cannot copy on this device."));
 };
 
 
@@ -639,21 +692,21 @@ async function loadMaster(){
 async function post(body){const r=await fetch(DATA_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});return r.json();}
 async function saveMaster(kind,data,extra){
   const body=Object.assign({action:kind==="stores"?"saveStores":"saveModels",key:ADM.key,base:VER[kind]},extra||{});body[kind]=data;
-  let j;try{j=await post(body);}catch(e){throw new Error("Hindi ma-connect sa Google Sheet. I-check ang signal at subukan ulit.");}
+  let j;try{j=await post(body);}catch(e){throw new Error("Cannot connect to the Google Sheet. Check your signal and try again.");}
   if(!j.ok){
     if(/password/i.test(j.error||"")){ADM.key="";try{sessionStorage.removeItem("pec_admin")}catch(e){}}
     if(j.conflict){await loadMaster();afterMaster();}
-    throw new Error(j.error||"Hindi na-save.");
+    throw new Error(j.error||"Not saved.");
   }
   VER[kind]=j.ver;
   if(kind==="stores")STORES=data;else MODELS=data;
   afterMaster();
 }
 function afterMaster(){rebuildIdx();buildFilters();render();renderAdmin();}
-function canEdit(){if(!masterLive){toast("Hindi naka-connect sa Google Sheet, kaya hindi muna pwedeng mag-edit. Pindutin ang Refresh.");return false;}return true;}
-function busy(btn,on,label){btn.disabled=on;if(on){btn.dataset.t=btn.textContent;btn.textContent=label||"Sine-save…";}else if(btn.dataset.t)btn.textContent=btn.dataset.t;}
+function canEdit(){if(!masterLive){toast("Not connected to the Google Sheet, so editing is unavailable. Tap Refresh.");return false;}return true;}
+function busy(btn,on,label){btn.disabled=on;if(on){btn.dataset.t=btn.textContent;btn.textContent=label||"Saving…";}else if(btn.dataset.t)btn.textContent=btn.dataset.t;}
 function showErr(id,msg){$(id).hidden=!msg;$(id).textContent=msg||"";}
-function armDelete(btn){if(btn.classList.contains("armed"))return true;btn.classList.add("armed");btn.textContent="Pindutin ulit para burahin";return false;}
+function armDelete(btn){if(btn.classList.contains("armed"))return true;btn.classList.add("armed");btn.textContent="Tap again to delete";return false;}
 function resetDel(btn){btn.classList.remove("armed");btn.textContent="Delete";}
 
 /* view switch */
@@ -667,11 +720,11 @@ $("vDash").onclick=()=>setView(false);$("vAdmin").onclick=()=>setView(true);
 
 $("lockForm").onsubmit=async e=>{
   e.preventDefault();const k=$("admKey").value.trim();if(!k)return;
-  const b=$("lockBtn");busy(b,true,"Chine-check…");showErr("lockErr","");
+  const b=$("lockBtn");busy(b,true,"Checking…");showErr("lockErr","");
   try{const j=await post({action:"checkKey",key:k});
-    if(!j.ok){showErr("lockErr","Mali ang password.");return;}
+    if(!j.ok){showErr("lockErr","Wrong password.");return;}
     ADM.key=k;try{sessionStorage.setItem("pec_admin",k)}catch(e){}$("admKey").value="";renderAdmin();
-  }catch(err){showErr("lockErr","Hindi ma-check ang password. I-check ang signal at subukan ulit.");}
+  }catch(err){showErr("lockErr","Cannot check the password. Check your signal and try again.");}
   finally{busy(b,false);}
 };
 
@@ -679,8 +732,8 @@ const PANES={};
 function renderAdmin(){
   if($("adminView").hidden)return;
   const on=!!ADM.key;$("lockCard").hidden=on;$("adminBody").hidden=!on;if(!on)return;
-  $("masterNote").hidden=masterLive;$("masterNote").textContent="Hindi naka-connect sa Google Sheet, kaya hindi muna pwedeng mag-edit. Pindutin ang Refresh.";
-  $("admTabs").innerHTML=[["stores","Stores"],["ts","Trade Supervisors"],["models","Models"],["import","Import mula Excel"]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${ADM.tab===k}">${l}</button>`).join("");
+  $("masterNote").hidden=masterLive;$("masterNote").textContent="Not connected to the Google Sheet, so editing is unavailable. Tap Refresh.";
+  $("admTabs").innerHTML=[["stores","Stores"],["ts","Trade Supervisors"],["models","Models"],["import","Import from Excel"]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${ADM.tab===k}">${l}</button>`).join("");
   $("dlTS").innerHTML=uniq(STORES.map(s=>s[1])).sort().map(t=>`<option value="${esc(t)}">`).join("");
   $("dlDealer").innerHTML=uniq(STORES.map(s=>s[3]).filter(Boolean)).sort().map(t=>`<option value="${esc(t)}">`).join("");
   const pane=$("admPane");
@@ -693,8 +746,8 @@ $("admTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;ADM.tab
 PANES.stores={
   shell:`<section class="card"><h2>Stores <span id="asMeta"></span></h2>
     <div class="toolbar"><select id="asR" aria-label="Region"></select><select id="asTS" aria-label="Trade Supervisor"></select>
-      <input id="asQ" placeholder="Hanapin ang store, dealer o address…" aria-label="Search store">
-      <label class="ck"><input type="checkbox" id="asNo"> Walang location lang</label><button class="btn pri" id="asAdd">+ Add store</button></div>
+      <input id="asQ" placeholder="Search store, dealer or address…" aria-label="Search store">
+      <label class="ck"><input type="checkbox" id="asNo"> No location only</label><button class="btn pri" id="asAdd">+ Add store</button></div>
     <div class="tbl"><table id="asTbl"></table></div><button class="btn more" id="asMore" hidden></button></section>`,
   bind(){
     $("asR").onchange=e=>{ADM.r=e.target.value;ADM.ts="";ADM.limit=50;this.table();};
@@ -712,11 +765,11 @@ PANES.stores={
     const q=ADM.q.trim().toLowerCase();
     const list=STORES.filter(s=>(!ADM.r||s[0]===ADM.r)&&(!ADM.ts||s[1]===ADM.ts)&&(!ADM.noGps||!hasGps(s))&&(!q||(s[2]+" "+s[3]+" "+(s[7]||"")).toLowerCase().includes(q)));
     const noG=STORES.filter(s=>!hasGps(s)).length;
-    $("asMeta").textContent=`${STORES.length.toLocaleString()} stores · ${(STORES.length-noG).toLocaleString()} may location · ${noG} wala`;
+    $("asMeta").textContent=`${STORES.length.toLocaleString()} stores · ${(STORES.length-noG).toLocaleString()} with location · ${noG} without`;
     $("asTbl").innerHTML=`<tr><th>Store</th><th>Region</th><th>Trade Supervisor</th><th>Location</th></tr>`+(list.length?list.slice(0,ADM.limit).map(s=>`<tr class="click" data-s="${esc(s[2])}" tabindex="0">
       <td><b>${esc(s[2])}</b><div style="color:var(--muted);font-size:12px">${esc(s[3]||"–")} · ${esc(s[4]||"–")}</div></td><td style="white-space:nowrap">${esc(s[0])}</td><td>${esc(s[1])}</td>
-      <td style="white-space:nowrap">${hasGps(s)?`<span class="cnt">${(+s[5]).toFixed(5)}, ${(+s[6]).toFixed(5)}</span> <a class="lnk" href="${mapUrl(s)}" target="_blank" rel="noopener">Map</a>`:`<span class="pill r">Walang location</span>`}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">Walang tugmang store</td></tr>`);
-    $("asMore").hidden=list.length<=ADM.limit;$("asMore").textContent=`Show more (${list.length-ADM.limit} pa)`;
+      <td style="white-space:nowrap">${hasGps(s)?`<span class="cnt">${(+s[5]).toFixed(5)}, ${(+s[6]).toFixed(5)}</span> <a class="lnk" href="${mapUrl(s)}" target="_blank" rel="noopener">Map</a>`:`<span class="pill r">No location</span>`}</td></tr>`).join(""):`<tr><td colspan="4" class="empty">No matching stores</td></tr>`);
+    $("asMore").hidden=list.length<=ADM.limit;$("asMore").textContent=`Show more (${list.length-ADM.limit} more)`;
   }
 };
 let editStore=null;
@@ -724,7 +777,7 @@ function openStore(name){
   if(!canEdit())return;
   editStore=name?SI[name]||null:null;
   const s=editStore||[ADM.r||"",ADM.ts||"","","","PT","","",""];
-  $("sdTitle").textContent=editStore?"I-edit ang store":"Bagong store";
+  $("sdTitle").textContent=editStore?"Edit store":"New store";
   $("sdRegion").innerHTML=REGIONS.map(r=>`<option>${r}</option>`).join("");$("sdRegion").value=s[0]||REGIONS[0];
   const ag=uniq(["PT","AMII",...STORES.map(x=>x[4]).filter(Boolean)]);$("sdAgency").innerHTML=ag.map(a=>`<option>${esc(a)}</option>`).join("");$("sdAgency").value=s[4]||"PT";
   $("sdStore").value=s[2];$("sdTS").value=s[1];$("sdDealer").value=s[3];$("sdLat").value=s[5]===""?"":s[5];$("sdLng").value=s[6]===""?"":s[6];$("sdAddr").value=s[7]||"";
@@ -736,27 +789,27 @@ $("sdLng").addEventListener("input",sdMap);
 $("sdForm").onsubmit=async e=>{
   e.preventDefault();
   const name=normName($("sdStore").value),ts=normName($("sdTS").value),la=$("sdLat").value.trim(),lo=$("sdLng").value.trim();
-  if(!name)return showErr("sdErr","Ilagay ang pangalan ng store.");
-  if(!ts)return showErr("sdErr","Ilagay ang Trade Supervisor.");
-  if(STORES.some(r=>r!==editStore&&r[2].toLowerCase()===name.toLowerCase()))return showErr("sdErr","May store na ganito ang pangalan.");
+  if(!name)return showErr("sdErr","Enter the store name.");
+  if(!ts)return showErr("sdErr","Enter the Trade Supervisor.");
+  if(STORES.some(r=>r!==editStore&&r[2].toLowerCase()===name.toLowerCase()))return showErr("sdErr","A store with this name already exists.");
   let lat="",lng="";
   if(la||lo){lat=parseFloat(la);lng=parseFloat(lo);
-    if(isNaN(lat)||isNaN(lng))return showErr("sdErr","Kulang o mali ang Latitude/Longitude. Iwanang blangko ang dalawa kung wala pa.");
-    if(!inPH(lat,lng))return showErr("sdErr",inPH(lng,lat)?"Mukhang napagpalit ang Latitude at Longitude. Sa Pilipinas, mga 4–21 ang Latitude at 116–127 ang Longitude.":"Wala sa Pilipinas ang location na ito. I-check ulit ang Latitude at Longitude.");}
+    if(isNaN(lat)||isNaN(lng))return showErr("sdErr","Latitude/Longitude is missing or invalid. Leave both blank if not yet available.");
+    if(!inPH(lat,lng))return showErr("sdErr",inPH(lng,lat)?"Latitude and Longitude look swapped. In the Philippines, Latitude is about 4–21 and Longitude 116–127.":"This location is outside the Philippines. Check the Latitude and Longitude again.");}
   const row=[$("sdRegion").value,ts,name,$("sdDealer").value.trim().toUpperCase(),$("sdAgency").value,lat,lng,$("sdAddr").value.trim()];
   const next=STORES.map(r=>r.slice()),i=editStore?STORES.indexOf(editStore):-1;
   if(i>=0)next[i]=row;else next.push(row);
   next.sort((a,b)=>a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
   const btn=$("sdSave");busy(btn,true);showErr("sdErr","");
-  try{await saveMaster("stores",next);$("dlgStore").close();toast(`Na-save ang ${name}. Makikita na ito ng TS sa susunod na buksan nila ang form.`);}
+  try{await saveMaster("stores",next);$("dlgStore").close();toast(`Saved ${name}. TS will see it the next time they open the form.`);}
   catch(err){showErr("sdErr",err.message);if(!ADM.key){$("dlgStore").close();renderAdmin();}}
   finally{busy(btn,false);}
 };
 $("sdDel").onclick=async()=>{
   const btn=$("sdDel");if(!editStore||!armDelete(btn))return;
   const name=editStore[2],next=STORES.filter(r=>r!==editStore).map(r=>r.slice());
-  busy(btn,true,"Binubura…");
-  try{await saveMaster("stores",next);$("dlgStore").close();toast(`Nabura ang ${name}.`);}
+  busy(btn,true,"Deleting…");
+  try{await saveMaster("stores",next);$("dlgStore").close();toast(`Deleted ${name}.`);}
   catch(err){showErr("sdErr",err.message);}
   finally{busy(btn,false);resetDel(btn);}
 };
@@ -764,9 +817,9 @@ $("sdDel").onclick=async()=>{
 /* --- Trade Supervisors --- */
 PANES.ts={
   shell:`<section class="card"><h2>Trade Supervisors <span id="atMeta"></span></h2>
-    <div class="toolbar"><select id="atR" aria-label="Region"></select><input id="atQ" placeholder="Hanapin ang TS…" aria-label="Search TS"><button class="btn pri" id="atAdd">+ Add TS</button></div>
+    <div class="toolbar"><select id="atR" aria-label="Region"></select><input id="atQ" placeholder="Search TS…" aria-label="Search TS"><button class="btn pri" id="atAdd">+ Add TS</button></div>
     <div class="tbl"><table id="atTbl"></table></div>
-    <p class="meta" style="margin:10px 0 0">Kusang nawawala sa listahan ang TS kapag wala na siyang store. Para ilipat ang store, i-edit ang TS na kukuha o ang store mismo.</p></section>`,
+    <p class="meta" style="margin:10px 0 0">A TS drops off the list automatically once they have no stores. To move a store, edit the TS taking it over or the store itself.</p></section>`,
   bind(){
     $("atR").onchange=e=>{ADM.tr=e.target.value;this.table();};
     $("atQ").value=ADM.tq;$("atQ").oninput=e=>{ADM.tq=e.target.value;this.table();};
@@ -780,7 +833,7 @@ PANES.ts={
     const q=ADM.tq.trim().toLowerCase();
     const list=Object.entries(m).filter(([t,v])=>(!ADM.tr||v.r.has(ADM.tr))&&(!q||t.toLowerCase().includes(q))).sort((a,b)=>a[0].localeCompare(b[0]));
     $("atMeta").textContent=`${Object.keys(m).length} TS`;
-    $("atTbl").innerHTML=`<tr><th>Trade Supervisor</th><th>Region</th><th>Agency</th><th class="num">Stores</th><th class="num">Walang location</th></tr>`+(list.length?list.map(([t,v])=>`<tr class="click" data-t="${esc(t)}" tabindex="0"><td><b>${esc(t)}</b></td><td>${esc([...v.r].join(", "))}</td><td>${esc([...v.a].join(", "))}</td><td class="num">${v.n}</td><td class="num">${v.g||"–"}</td></tr>`).join(""):`<tr><td colspan="5" class="empty">Walang tugmang TS</td></tr>`);
+    $("atTbl").innerHTML=`<tr><th>Trade Supervisor</th><th>Region</th><th>Agency</th><th class="num">Stores</th><th class="num">No location</th></tr>`+(list.length?list.map(([t,v])=>`<tr class="click" data-t="${esc(t)}" tabindex="0"><td><b>${esc(t)}</b></td><td>${esc([...v.r].join(", "))}</td><td>${esc([...v.a].join(", "))}</td><td class="num">${v.n}</td><td class="num">${v.g||"–"}</td></tr>`).join(""):`<tr><td colspan="5" class="empty">No matching TS</td></tr>`);
   }
 };
 let editTS=null,tdPicked=new Set();
@@ -788,7 +841,7 @@ function openTS(name){
   if(!canEdit())return;
   editTS=name||null;tdPicked=new Set();
   const mine=name?STORES.filter(s=>s[1]===name):[];
-  $("tdTitle").textContent=name?"I-edit ang TS":"Bagong TS";
+  $("tdTitle").textContent=name?"Edit TS":"New TS";
   $("tdName").value=name||"";
   $("tdRegion").innerHTML=REGIONS.map(r=>`<option>${r}</option>`).join("");$("tdRegion").value=(mine[0]&&mine[0][0])||ADM.tr||REGIONS[0];
   $("tdSearch").value="";showErr("tdErr","");renderTdList();$("dlgTS").showModal();
@@ -798,23 +851,23 @@ function renderTdList(){
   const list=STORES.filter(s=>s[0]===r&&(!q||(s[2]+" "+s[1]).toLowerCase().includes(q)))
     .sort((a,b)=>((a[1]===editTS)?0:1)-((b[1]===editTS)?0:1)||a[2].localeCompare(b[2]));
   $("tdList").innerHTML=list.length?list.map(s=>{const own=!!editTS&&s[1]===editTS;
-    return `<label class="ckr${own?" own":""}"><input type="checkbox" data-s="${esc(s[2])}"${own||tdPicked.has(s[2])?" checked":""}${own?" disabled":""}><span>${esc(s[2])}<small>${own?"Hawak na niya":"Kasalukuyang TS: "+esc(s[1])}</small></span></label>`}).join(""):`<div class="empty">Walang store</div>`;
+    return `<label class="ckr${own?" own":""}"><input type="checkbox" data-s="${esc(s[2])}"${own||tdPicked.has(s[2])?" checked":""}${own?" disabled":""}><span>${esc(s[2])}<small>${own?"Already assigned":"Current TS: "+esc(s[1])}</small></span></label>`}).join(""):`<div class="empty">No stores</div>`;
   const own=editTS?STORES.filter(s=>s[1]===editTS).length:0;
-  $("tdCount").textContent=`${own+tdPicked.size} store${own+tdPicked.size===1?"":"s"}${tdPicked.size?` (${tdPicked.size} bagong kukunin)`:""}`;
+  $("tdCount").textContent=`${own+tdPicked.size} store${own+tdPicked.size===1?"":"s"}${tdPicked.size?` (${tdPicked.size} newly assigned)`:""}`;
 }
 $("tdRegion").onchange=renderTdList;$("tdSearch").oninput=renderTdList;
 $("tdList").addEventListener("change",e=>{const c=e.target;if(c.type!=="checkbox"||c.disabled)return;c.checked?tdPicked.add(c.dataset.s):tdPicked.delete(c.dataset.s);renderTdList();});
 $("tdForm").onsubmit=async e=>{
   e.preventDefault();
   const name=normName($("tdName").value);
-  if(!name)return showErr("tdErr","Ilagay ang pangalan ng TS.");
-  if(name!==editTS&&STORES.some(s=>s[1].toUpperCase()===name))return showErr("tdErr","May TS na ganito ang pangalan. Hanapin siya sa listahan at doon i-edit.");
-  if(!editTS&&!tdPicked.size)return showErr("tdErr","Pumili ng kahit isang store para sa bagong TS.");
+  if(!name)return showErr("tdErr","Enter the TS name.");
+  if(name!==editTS&&STORES.some(s=>s[1].toUpperCase()===name))return showErr("tdErr","A TS with this name already exists. Find them in the list and edit there.");
+  if(!editTS&&!tdPicked.size)return showErr("tdErr","Pick at least one store for the new TS.");
   const next=STORES.map(r=>{const x=r.slice();if((editTS&&x[1]===editTS)||tdPicked.has(x[2]))x[1]=name;return x;});
   next.sort((a,b)=>a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
   const extra=editTS&&editTS!==name?{renames:{[editTS]:name}}:null;
   const btn=$("tdSave");busy(btn,true);showErr("tdErr","");
-  try{await saveMaster("stores",next,extra);$("dlgTS").close();toast(`Na-save si ${name}.`);}
+  try{await saveMaster("stores",next,extra);$("dlgTS").close();toast(`Saved ${name}.`);}
   catch(err){showErr("tdErr",err.message);if(!ADM.key){$("dlgTS").close();renderAdmin();}}
   finally{busy(btn,false);}
 };
@@ -822,7 +875,7 @@ $("tdForm").onsubmit=async e=>{
 /* --- Models --- */
 PANES.models={
   shell:`<section class="card"><h2>Models <span id="amMeta"></span></h2>
-    <div class="toolbar"><select id="amBU" aria-label="BU"></select><select id="amCat" aria-label="Category"></select><input id="amQ" placeholder="Hanapin ang model…" aria-label="Search model"><button class="btn pri" id="amAdd">+ Add model</button></div>
+    <div class="toolbar"><select id="amBU" aria-label="BU"></select><select id="amCat" aria-label="Category"></select><input id="amQ" placeholder="Search model…" aria-label="Search model"><button class="btn pri" id="amAdd">+ Add model</button></div>
     <div class="tbl"><table id="amTbl"></table></div><button class="btn more" id="amMore" hidden></button></section>`,
   bind(){
     $("amBU").onchange=e=>{ADM.bu=e.target.value;ADM.cat="";ADM.mlimit=80;this.table();};
@@ -840,8 +893,8 @@ PANES.models={
     const q=ADM.mq.trim().toLowerCase();
     const list=all.filter(m=>(!ADM.cat||(m[2]||"Others")===ADM.cat)&&(!q||(m[0]+" "+m[1]+" "+m[2]).toLowerCase().includes(q)));
     $("amMeta").textContent=`${all.length} ${ADM.bu} models · AV ${MODELS.AV.length} · HA ${MODELS.HA.length} · AC ${MODELS.AC.length}`;
-    $("amTbl").innerHTML=`<tr><th>Model</th><th>Description</th><th>Category</th></tr>`+(list.length?list.slice(0,ADM.mlimit).map(m=>`<tr class="click" data-c="${esc(m[0])}" tabindex="0"><td><span style="font-family:var(--mono);font-size:12.5px">${esc(m[0])}</span></td><td>${esc(m[1]||"–")}</td><td>${esc(m[2]||"Others")}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">Walang tugmang model</td></tr>`);
-    $("amMore").hidden=list.length<=ADM.mlimit;$("amMore").textContent=`Show more (${list.length-ADM.mlimit} pa)`;
+    $("amTbl").innerHTML=`<tr><th>Model</th><th>Description</th><th>Category</th></tr>`+(list.length?list.slice(0,ADM.mlimit).map(m=>`<tr class="click" data-c="${esc(m[0])}" tabindex="0"><td><span style="font-family:var(--mono);font-size:12.5px">${esc(m[0])}</span></td><td>${esc(m[1]||"–")}</td><td>${esc(m[2]||"Others")}</td></tr>`).join(""):`<tr><td colspan="3" class="empty">No matching models</td></tr>`);
+    $("amMore").hidden=list.length<=ADM.mlimit;$("amMore").textContent=`Show more (${list.length-ADM.mlimit} more)`;
   }
 };
 let editModel=null;
@@ -849,7 +902,7 @@ function fillCats(){const bu=$("mdBU").value;$("dlCat").innerHTML=uniq((MODELS[b
 function openModel(bu,code){
   if(!canEdit())return;
   const m=code?(MODELS[bu]||[]).find(x=>x[0]===code):null;editModel=m?{bu,code}:null;
-  $("mdTitle").textContent=m?"I-edit ang model":"Bagong model";
+  $("mdTitle").textContent=m?"Edit model":"New model";
   $("mdBU").value=bu;$("mdCode").value=m?m[0]:"";$("mdDesc").value=m?m[1]:"";$("mdCat").value=m?m[2]:(ADM.cat||"");
   fillCats();$("mdDel").hidden=!m;resetDel($("mdDel"));showErr("mdErr","");$("dlgModel").showModal();
 }
@@ -858,14 +911,14 @@ function insertModel(list,row){let i=-1;list.forEach((m,ix)=>{if((m[2]||"")===(r
 $("mdForm").onsubmit=async e=>{
   e.preventDefault();
   const bu=$("mdBU").value,code=normName($("mdCode").value).replace(/\s+/g,""),desc=$("mdDesc").value.trim(),cat=$("mdCat").value.trim();
-  if(!code)return showErr("mdErr","Ilagay ang model code.");
-  if((MODELS[bu]||[]).some(m=>m[0]===code&&!(editModel&&editModel.bu===bu&&editModel.code===code)))return showErr("mdErr",`May ${code} na sa ${bu}.`);
+  if(!code)return showErr("mdErr","Enter the model code.");
+  if((MODELS[bu]||[]).some(m=>m[0]===code&&!(editModel&&editModel.bu===bu&&editModel.code===code)))return showErr("mdErr",`${code} already exists in ${bu}.`);
   const next={};BUS.forEach(b=>next[b]=(MODELS[b]||[]).map(m=>m.slice()));
   const row=[code,desc,cat];
   if(editModel&&editModel.bu===bu){const i=next[bu].findIndex(m=>m[0]===editModel.code);if((next[bu][i][2]||"")===cat)next[bu][i]=row;else{next[bu].splice(i,1);insertModel(next[bu],row);}}
   else{if(editModel)next[editModel.bu]=next[editModel.bu].filter(m=>m[0]!==editModel.code);insertModel(next[bu],row);}
   const btn=$("mdSave");busy(btn,true);showErr("mdErr","");
-  try{await saveMaster("models",next);$("dlgModel").close();ADM.bu=bu;toast(`Na-save ang ${code}. Lalabas na ito sa TS form.`);}
+  try{await saveMaster("models",next);$("dlgModel").close();ADM.bu=bu;toast(`Saved ${code}. It will now appear in the TS form.`);}
   catch(err){showErr("mdErr",err.message);if(!ADM.key){$("dlgModel").close();renderAdmin();}}
   finally{busy(btn,false);}
 };
@@ -873,13 +926,13 @@ $("mdDel").onclick=async()=>{
   const btn=$("mdDel");if(!editModel||!armDelete(btn))return;
   const next={};BUS.forEach(b=>next[b]=(MODELS[b]||[]).map(m=>m.slice()));
   next[editModel.bu]=next[editModel.bu].filter(m=>m[0]!==editModel.code);
-  busy(btn,true,"Binubura…");
-  try{await saveMaster("models",next);$("dlgModel").close();toast(`Nabura ang ${editModel.code}.`);}
+  busy(btn,true,"Deleting…");
+  try{await saveMaster("models",next);$("dlgModel").close();toast(`Deleted ${editModel.code}.`);}
   catch(err){showErr("mdErr",err.message);}
   finally{busy(btn,false);resetDel(btn);}
 };
 
-/* --- Import mula Excel (copy the cells incl. header row, paste here) --- */
+/* --- Import from Excel (copy the cells incl. header row, paste here) --- */
 let pendingImport=null;
 function parseTable(t){t=String(t||"").replace(/\r/g,"").replace(/\n+$/,"");if(!t.trim())return[];const lines=t.split("\n");
   if(lines.some(l=>l.includes("\t")))return lines.map(l=>l.split("\t").map(x=>x.trim()));return parseCSV(t).map(r=>r.map(x=>x.trim()));}
@@ -890,12 +943,12 @@ function hdr(rows,map,key){const hi=rows.findIndex(r=>r.some(c=>map[key].include
 function imResult(id,html){$(id).innerHTML=html;}
 PANES.import={
   shell:`<section class="two">
-    <div class="card"><h2>Stores at location</h2>
-      <p class="meta" style="margin:0 0 8px">Sa Excel, i-select ang mga column <b>kasama ang header row</b>, i-copy, at i-paste dito. Kailangan ang <b>Store</b> (o MCS SITE NAME). Optional: Region, Trade Supervisor, Dealer, Agency, Latitude, Longitude, Address. Ia-update ang mga store na meron na; idadagdag ang bago.</p>
+    <div class="card"><h2>Stores and locations</h2>
+      <p class="meta" style="margin:0 0 8px">In Excel, select the columns <b>including the header row</b>, copy, and paste here. <b>Store</b> (or MCS SITE NAME) is required. Optional: Region, Trade Supervisor, Dealer, Agency, Latitude, Longitude, Address. Existing stores are updated; new ones are added.</p>
       <textarea id="imS" class="ta" placeholder="MCS SITE NAME&#9;Store Latitude&#9;Store Longitude"></textarea>
       <div class="dfoot"><button class="btn" id="imSPrev">Preview</button></div><div id="imSRes"></div></div>
     <div class="card"><h2>Models</h2>
-      <p class="meta" style="margin:0 0 8px">Mga column na may header: <b>BU</b> (AV, HA o AC) at <b>Model</b>. Optional: Description, Category. Ia-update ang meron na; idadagdag ang bago.</p>
+      <p class="meta" style="margin:0 0 8px">Columns with headers: <b>BU</b> (AV, HA or AC) and <b>Model</b>. Optional: Description, Category. Existing models are updated; new ones are added.</p>
       <textarea id="imM" class="ta" placeholder="BU&#9;Model&#9;Description&#9;Category"></textarea>
       <div class="dfoot"><button class="btn" id="imMPrev">Preview</button></div><div id="imMRes"></div></div>
   </section>`,
@@ -909,51 +962,51 @@ PANES.import={
   table(){}
 };
 function summary(parts,errs,kind,n){
-  return `<div class="imsum">${parts}</div>${errs.length?`<ul class="imerr">${errs.slice(0,15).map(x=>`<li>${esc(x)}</li>`).join("")}${errs.length>15?`<li>…at ${errs.length-15} pa</li>`:""}</ul>`:""}${n?`<button class="btn pri" data-apply="${kind}">I-apply at i-save</button>`:`<div class="meta">Walang babaguhin.</div>`}`;
+  return `<div class="imsum">${parts}</div>${errs.length?`<ul class="imerr">${errs.slice(0,15).map(x=>`<li>${esc(x)}</li>`).join("")}${errs.length>15?`<li>…and ${errs.length-15} more</li>`:""}</ul>`:""}${n?`<button class="btn pri" data-apply="${kind}">Apply and save</button>`:`<div class="meta">Nothing to change.</div>`}`;
 }
 function previewStores(){
   const rows=parseTable($("imS").value),h=hdr(rows,HS,"store");
-  if(!h)return imResult("imSRes",`<div class="err">Walang "Store" o "MCS SITE NAME" na header. Isama ang header row sa kino-copy.</div>`);
+  if(!h)return imResult("imSRes",`<div class="err">No "Store" or "MCS SITE NAME" header. Include the header row when copying.</div>`);
   const next=STORES.map(r=>r.slice()),by={};next.forEach(r=>by[r[2].toLowerCase()]=r);
   let add=0,upd=0,loc=0;const errs=[];
   rows.slice(h.hi+1).forEach(r=>{
     const g=k=>h.ix[k]>=0?String(r[h.ix[k]]||"").trim():"";const name=normName(g("store"));if(!name)return;
     let lat="",lng="",hasLoc=false;const la=g("lat"),lo=g("lng");
-    if(la||lo){const a=parseFloat(la),b=parseFloat(lo);if(isNaN(a)||isNaN(b)||!inPH(a,b))errs.push(`${name}: mali o kulang ang lat/long (${la||"–"}, ${lo||"–"})`);else{lat=a;lng=b;hasLoc=true;}}
-    const reg=up(g("region"));if(reg&&!REGIONS.includes(reg)){errs.push(`${name}: hindi kilalang region "${g("region")}"`);return;}
+    if(la||lo){const a=parseFloat(la),b=parseFloat(lo);if(isNaN(a)||isNaN(b)||!inPH(a,b))errs.push(`${name}: invalid or missing lat/long (${la||"–"}, ${lo||"–"})`);else{lat=a;lng=b;hasLoc=true;}}
+    const reg=up(g("region"));if(reg&&!REGIONS.includes(reg)){errs.push(`${name}: unknown region "${g("region")}"`);return;}
     const ex=by[name.toLowerCase()];
     if(ex){let ch=false;const set=(i,v)=>{if(v!==""&&v!==ex[i]){ex[i]=v;ch=true;}};
       set(0,reg);set(1,normName(g("ts")));set(3,up(g("dealer")));set(4,up(g("agency")));set(7,g("addr"));
       if(hasLoc&&(ex[5]!==lat||ex[6]!==lng)){ex[5]=lat;ex[6]=lng;ch=true;loc++;}
       if(ch)upd++;
-    }else{const ts=normName(g("ts"));if(!reg||!ts){errs.push(`${name}: bagong store pero kulang ang Region o Trade Supervisor`);return;}
+    }else{const ts=normName(g("ts"));if(!reg||!ts){errs.push(`${name}: new store but missing Region or Trade Supervisor`);return;}
       const row=[reg,ts,name,up(g("dealer")),up(g("agency"))||"PT",hasLoc?lat:"",hasLoc?lng:"",g("addr")];next.push(row);by[name.toLowerCase()]=row;add++;}
   });
   next.sort((a,b)=>a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
-  pendingImport={kind:"stores",data:next,done:`Na-save: ${add} bagong store, ${upd} na-update.`};
-  imResult("imSRes",summary(`<b>${add}</b> bagong store · <b>${upd}</b> ia-update (${loc} may bagong location) · <b>${errs.length}</b> may problema`,errs,"stores",add+upd));
+  pendingImport={kind:"stores",data:next,done:`Saved: ${add} new stores, ${upd} updated.`};
+  imResult("imSRes",summary(`<b>${add}</b> new stores · <b>${upd}</b> to update (${loc} with new location) · <b>${errs.length}</b> with issues`,errs,"stores",add+upd));
 }
 function previewModels(){
   const rows=parseTable($("imM").value),h=hdr(rows,HM,"code");
-  if(!h||h.ix.bu<0)return imResult("imMRes",`<div class="err">Kailangan ang "BU" at "Model" na header. Isama ang header row sa kino-copy.</div>`);
+  if(!h||h.ix.bu<0)return imResult("imMRes",`<div class="err">"BU" and "Model" headers are required. Include the header row when copying.</div>`);
   const next={};BUS.forEach(b=>next[b]=(MODELS[b]||[]).map(m=>m.slice()));
   let add=0,upd=0;const errs=[];
   rows.slice(h.hi+1).forEach(r=>{
     const g=k=>h.ix[k]>=0?String(r[h.ix[k]]||"").trim():"";const code=up(g("code")).replace(/\s+/g,""),bu=up(g("bu"));if(!code)return;
-    if(!BUS.includes(bu)){errs.push(`${code}: BU dapat AV, HA o AC (nakalagay: "${g("bu")}")`);return;}
+    if(!BUS.includes(bu)){errs.push(`${code}: BU must be AV, HA or AC (found: "${g("bu")}")`);return;}
     const ex=next[bu].find(m=>m[0]===code),desc=g("desc"),cat=g("cat");
     if(ex){let ch=false;if(desc&&desc!==ex[1]){ex[1]=desc;ch=true;}if(cat&&cat!==ex[2]){ex[2]=cat;ch=true;}if(ch)upd++;}
     else{insertModel(next[bu],[code,desc,cat]);add++;}
   });
-  pendingImport={kind:"models",data:next,done:`Na-save: ${add} bagong model, ${upd} na-update.`};
-  imResult("imMRes",summary(`<b>${add}</b> bagong model · <b>${upd}</b> ia-update · <b>${errs.length}</b> may problema`,errs,"models",add+upd));
+  pendingImport={kind:"models",data:next,done:`Saved: ${add} new models, ${upd} updated.`};
+  imResult("imMRes",summary(`<b>${add}</b> new models · <b>${upd}</b> to update · <b>${errs.length}</b> with issues`,errs,"models",add+upd));
 }
 if(location.hash==="#master")setView(true);
 
 function locLine(r){const s=SI[r.store],m=s&&hasGps(s)?` <a class="lnk" href="${mapUrl(s)}" target="_blank" rel="noopener">Map</a>`:"";
   if(!r.loc)return m?`<div style="font-size:12px">${m}</div>`:"";
   const inside=/^Inside/.test(r.loc),man=/^Manual/.test(r.loc);
-  const txt=inside?`Nasa store (${r.distM} m)`:man?`⚠️ Manual pick ng TS${r.distM!==""&&r.distM!=null?` · ${r.distM} m mula sa store pin`:" · walang GPS"} — ${esc(r.loc.replace(/^Manual pick:\s*/,""))}. I-verify.`:"Walang store location, hindi na-check";
+  const txt=inside?`At store (${r.distM} m)`:man?`⚠️ Manual pick by TS${r.distM!==""&&r.distM!=null?` · ${r.distM} m from store pin`:" · no GPS"} — ${esc(r.loc.replace(/^Manual pick:\s*/,""))}. Please verify.`:"No store location, not checked";
   return `<div style="font-size:12px;color:${inside?"var(--ok)":man?"var(--bad)":"var(--warn)"}">📍 ${txt}${m}</div>`;}
 load();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
