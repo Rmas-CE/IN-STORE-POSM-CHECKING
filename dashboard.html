@@ -315,7 +315,7 @@ dialog::backdrop{background:rgba(10,14,39,.55)}
 <div class="wrap adm" id="adminView" hidden style="padding-block:16px 40px">
   <section class="card" id="lockCard">
     <h2>Master List</h2>
-    <p class="meta" style="margin:0 0 10px">Edit Stores (including Latitude/Longitude), Trade Supervisors and Models here. TS will see the changes the next time they open the form.</p>
+    <p class="meta" style="margin:0 0 10px">Trade Supervisors, Stores and Regions come from the Inventory Tool. Edit Latitude/Longitude, Address, Dealer, Agency and Models here. TS will see the changes the next time they open the form.</p>
     <form id="lockForm" class="toolbar" style="margin:0"><input type="password" id="admKey" placeholder="Admin password" autocomplete="current-password" aria-label="Admin password"><button class="btn pri" type="submit" id="lockBtn">Unlock</button></form>
     <div class="err" id="lockErr" hidden></div>
   </section>
@@ -479,7 +479,9 @@ $("fAg").onchange=e=>{F.ag=e.target.value;F.ts="";fillTS();render();};
 function scopeStores(latest){
   const master=STORES.map(([region,ts,store,dealer,agency])=>({region,ts,store,agency}));
   // add stores that appear in reports but not in master list
-  latest.forEach(r=>{if(!SI[r.store])master.push({region:r.region,ts:r.ts,store:r.store,agency:agOf(r)})});
+  latest.forEach(r=>{if(!SI[r.store])master.push({region:r.region,ts:r.ts,store:r.store,agency:agOf(r)});
+    // store of another TS in the Inventory: the visit counts for the TS who went (same as the score)
+    else if(SI[r.store][1]!==r.ts)master.push({region:r.region,ts:r.ts,store:r.store,agency:agOf(r),extra:true})});
   return master.filter(m=>(!F.region||m.region===F.region)&&(!F.ts||m.ts===F.ts)&&(!F.ag||m.agency===F.ag));
 }
 
@@ -507,16 +509,18 @@ function render(){
   const ndOf=(r,b)=>r.items.some(i=>i.bu===b&&i.status==="ND");
   const allItems=latestG.flatMap(r=>itemsOf(r).map(i=>({...i,r})));
   const c=cnt(allItems),sc=score(c);
-  const visited=new Set(latest.map(r=>r.store));
-  const cov=stores.length?Math.round(stores.filter(s=>visited.has(s.store)).length/stores.length*100):0;
-  const vCount=stores.filter(s=>visited.has(s.store)).length;
+  const visited=new Set(latest.map(r=>r.store)),visitedBy=new Set(latest.map(r=>r.ts+"|"+r.store));
+  const vis=s=>visitedBy.has(s.ts+"|"+s.store); // store visit of THIS TS
+  const uStores=stores.filter(s=>!s.extra);    // each store once (for totals)
+  const cov=uStores.length?Math.round(uStores.filter(s=>visited.has(s.store)).length/uStores.length*100):0;
+  const vCount=uStores.filter(s=>visited.has(s.store)).length;
   const tsList=uniq(stores.map(s=>s.ts));
-  const tsHit=tsList.filter(t=>{const st=stores.filter(s=>s.ts===t);return st.filter(s=>visited.has(s.store)).length/st.length*100>=TARGET}).length;
+  const tsHit=tsList.filter(t=>{const st=stores.filter(s=>s.ts===t);return st.filter(vis).length/st.length*100>=TARGET}).length;
 
   /* tiles */
   $("tiles").innerHTML=`
    <div class="tile"><span class="k">Execution score</span><span class="v" style="color:${sc===null?"var(--muted)":`var(--${{g:"ok",y:"warn",r:"bad",m:"muted"}[scoreCls(sc)]})`}">${pctTxt(sc)}</span><span class="s">${c.C+c.N} of ${c.C+c.N+c.I} scored models complete</span></div>
-   <div class="tile"><span class="k">Store visits</span><span class="v">${cov}%</span><span class="s">${vCount} / ${stores.length} stores · target ${TARGET}%</span></div>
+   <div class="tile"><span class="k">Store visits</span><span class="v">${cov}%</span><span class="s">${vCount} / ${uStores.length} stores · target ${TARGET}%</span></div>
    <div class="tile"><span class="k">TS on target</span><span class="v">${tsHit} / ${tsList.length}</span><span class="s">TS at ${TARGET}% visits</span></div>
    <div class="tile"><span class="k">Incomplete</span><span class="v" style="color:${c.I?"var(--bad)":"var(--fg)"}">${c.I}</span><span class="s">models · plus ${c.N} No POSM Stock</span></div>`;
 
@@ -538,7 +542,7 @@ function render(){
 
   /* TS table */
   const tsRows=tsList.map(t=>{
-    const st=stores.filter(s=>s.ts===t),v=st.filter(s=>visited.has(s.store)).length,rs=latestG.filter(r=>r.ts===t);
+    const st=stores.filter(s=>s.ts===t),v=st.filter(vis).length,rs=latestG.filter(r=>r.ts===t);
     const cc=cnt(rs.flatMap(itemsOf));const last=rs.map(r=>r.at).sort().pop();
     return{t,region:st[0].region,n:st.length,v,cov:Math.round(v/st.length*100),cc,sc:score(cc),last};
   }).sort((a,b)=>(b.sc??-1)-(a.sc??-1)||b.cov-a.cov);
@@ -610,7 +614,7 @@ function render(){
   $("dmMore").hidden=ml.length<=mdLimit;$("dmMore").textContent=`Show more (${ml.length-mdLimit} more)`;
 
   /* unvisited */
-  const un=stores.filter(s=>!visited.has(s.store));
+  const un=uStores.filter(s=>!visited.has(s.store));
   $("unvSub").textContent=`${un.length} store${un.length===1?"":"s"} · ${mName(F.month)}`;
   const g={};un.forEach(s=>(g[s.ts]=g[s.ts]||[]).push(s.store));
   $("unv").innerHTML=Object.keys(g).length?`<div class="tbl"><table><tr><th>Trade Supervisor</th><th class="num">Not yet visited</th></tr>${Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([t,l])=>`<tr><td><details><summary style="color:var(--fg)">${esc(t)}</summary><div class="unv" style="margin-top:6px">${l.map(x=>`<span>${esc(x)}</span>`).join("")}</div></details></td><td class="num" style="vertical-align:top">${l.length}</td></tr>`).join("")}</table></div>`:`<div class="empty">All stores have been visited.</div>`;
@@ -671,7 +675,7 @@ $("btnCsv").onclick=()=>{
 
 
 /* ===== MASTER LIST (Store / TS / Model) — kept in the Google Sheet, edited here, read by the TS form ===== */
-let VER={stores:"",models:""},masterLive=false;
+let VER={stores:"",models:""},masterLive=false,FROM_INV=false,INV_STALE=false;
 const ADM={key:"",tab:"stores",r:"",ts:"",q:"",noGps:false,limit:50,tr:"",tq:"",bu:"AV",cat:"",mq:"",mlimit:80};
 try{ADM.key=sessionStorage.getItem("pec_admin")||""}catch(e){}
 const hasGps=s=>!!s&&s[5]!==""&&s[5]!=null&&s[6]!==""&&s[6]!=null&&!isNaN(+s[5])&&!isNaN(+s[6]);
@@ -685,6 +689,8 @@ async function loadMaster(){
     if(!j||!j.ok)throw 0;
     if(Array.isArray(j.stores)&&j.stores.length)STORES=j.stores;
     if(j.models&&typeof j.models==="object")MODELS=Object.assign({},MODELS,j.models);
+    FROM_INV=j.source==="inventory";INV_STALE=!!j.stale;
+    if(FROM_INV)uniq(STORES.map(s=>s[0])).forEach(r=>{if(r&&!REGIONS.includes(r))REGIONS.push(r);});
     VER={stores:j.storesVer||"",models:j.modelsVer||""};masterLive=true;
   }catch(e){masterLive=false;}
   rebuildIdx();
@@ -732,13 +738,14 @@ const PANES={};
 function renderAdmin(){
   if($("adminView").hidden)return;
   const on=!!ADM.key;$("lockCard").hidden=on;$("adminBody").hidden=!on;if(!on)return;
-  $("masterNote").hidden=masterLive;$("masterNote").textContent="Not connected to the Google Sheet, so editing is unavailable. Tap Refresh.";
+  $("masterNote").hidden=masterLive&&!FROM_INV;$("masterNote").textContent=masterLive?(INV_STALE?"The Inventory Tool did not answer, so this is the last copy of its list. ":"")+"Trade Supervisors, Stores and Regions come from the Inventory Tool. To add, rename, move or delete one, do it there; it shows here within about a minute.":"Not connected to the Google Sheet, so editing is unavailable. Tap Refresh.";
   $("admTabs").innerHTML=[["stores","Stores"],["ts","Trade Supervisors"],["models","Models"],["import","Import from Excel"]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${ADM.tab===k}">${l}</button>`).join("");
   $("dlTS").innerHTML=uniq(STORES.map(s=>s[1])).sort().map(t=>`<option value="${esc(t)}">`).join("");
   $("dlDealer").innerHTML=uniq(STORES.map(s=>s[3]).filter(Boolean)).sort().map(t=>`<option value="${esc(t)}">`).join("");
   const pane=$("admPane");
   if(pane.dataset.tab!==ADM.tab){pane.dataset.tab=ADM.tab;pane.innerHTML=PANES[ADM.tab].shell;PANES[ADM.tab].bind();}
   PANES[ADM.tab].table();
+  ["asAdd","atAdd"].forEach(i=>{if($(i))$(i).hidden=FROM_INV;});
 }
 $("admTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;ADM.tab=b.dataset.t;renderAdmin();};
 
@@ -775,20 +782,23 @@ PANES.stores={
 let editStore=null;
 function openStore(name){
   if(!canEdit())return;
+  if(FROM_INV&&!name)return;
   editStore=name?SI[name]||null:null;
   const s=editStore||[ADM.r||"",ADM.ts||"","","","PT","","",""];
   $("sdTitle").textContent=editStore?"Edit store":"New store";
   $("sdRegion").innerHTML=REGIONS.map(r=>`<option>${r}</option>`).join("");$("sdRegion").value=s[0]||REGIONS[0];
   const ag=uniq(["PT","AMII",...STORES.map(x=>x[4]).filter(Boolean)]);$("sdAgency").innerHTML=ag.map(a=>`<option>${esc(a)}</option>`).join("");$("sdAgency").value=s[4]||"PT";
   $("sdStore").value=s[2];$("sdTS").value=s[1];$("sdDealer").value=s[3];$("sdLat").value=s[5]===""?"":s[5];$("sdLng").value=s[6]===""?"":s[6];$("sdAddr").value=s[7]||"";
-  $("sdDel").hidden=!editStore;resetDel($("sdDel"));showErr("sdErr","");sdMap();$("dlgStore").showModal();
+  ["sdStore","sdRegion","sdTS"].forEach(i=>{$(i).disabled=FROM_INV;});
+  $("sdTS").parentElement.querySelector("small").textContent=FROM_INV?"Store, Region and TS are edited in the Inventory Tool":"Type a new name to add a new TS";
+  $("sdDel").hidden=!editStore||FROM_INV;resetDel($("sdDel"));showErr("sdErr","");sdMap();$("dlgStore").showModal();
 }
 function sdMap(){const a=parseFloat($("sdLat").value),b=parseFloat($("sdLng").value),ok=!isNaN(a)&&!isNaN(b);$("sdMap").hidden=!ok;if(ok)$("sdMap").href=`https://www.google.com/maps?q=${a},${b}`;}
 $("sdLat").addEventListener("input",e=>{const v=e.target.value;if(v.includes(",")){const[a,b]=v.split(",");e.target.value=a.trim();$("sdLng").value=(b||"").trim();}sdMap();});
 $("sdLng").addEventListener("input",sdMap);
 $("sdForm").onsubmit=async e=>{
   e.preventDefault();
-  const name=normName($("sdStore").value),ts=normName($("sdTS").value),la=$("sdLat").value.trim(),lo=$("sdLng").value.trim();
+  const inv=FROM_INV&&editStore,name=inv?editStore[2]:normName($("sdStore").value),ts=inv?editStore[1]:normName($("sdTS").value),la=$("sdLat").value.trim(),lo=$("sdLng").value.trim();
   if(!name)return showErr("sdErr","Enter the store name.");
   if(!ts)return showErr("sdErr","Enter the Trade Supervisor.");
   if(STORES.some(r=>r!==editStore&&r[2].toLowerCase()===name.toLowerCase()))return showErr("sdErr","A store with this name already exists.");
@@ -796,7 +806,7 @@ $("sdForm").onsubmit=async e=>{
   if(la||lo){lat=parseFloat(la);lng=parseFloat(lo);
     if(isNaN(lat)||isNaN(lng))return showErr("sdErr","Latitude/Longitude is missing or invalid. Leave both blank if not yet available.");
     if(!inPH(lat,lng))return showErr("sdErr",inPH(lng,lat)?"Latitude and Longitude look swapped. In the Philippines, Latitude is about 4–21 and Longitude 116–127.":"This location is outside the Philippines. Check the Latitude and Longitude again.");}
-  const row=[$("sdRegion").value,ts,name,$("sdDealer").value.trim().toUpperCase(),$("sdAgency").value,lat,lng,$("sdAddr").value.trim()];
+  const row=[inv?editStore[0]:$("sdRegion").value,ts,name,$("sdDealer").value.trim().toUpperCase(),$("sdAgency").value,lat,lng,$("sdAddr").value.trim()];
   const next=STORES.map(r=>r.slice()),i=editStore?STORES.indexOf(editStore):-1;
   if(i>=0)next[i]=row;else next.push(row);
   next.sort((a,b)=>a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
@@ -839,6 +849,7 @@ PANES.ts={
 let editTS=null,tdPicked=new Set();
 function openTS(name){
   if(!canEdit())return;
+  if(FROM_INV)return toast("Trade Supervisors are edited in the Inventory Tool.");
   editTS=name||null;tdPicked=new Set();
   const mine=name?STORES.filter(s=>s[1]===name):[];
   $("tdTitle").textContent=name?"Edit TS":"New TS";
@@ -976,9 +987,10 @@ function previewStores(){
     const reg=up(g("region"));if(reg&&!REGIONS.includes(reg)){errs.push(`${name}: unknown region "${g("region")}"`);return;}
     const ex=by[name.toLowerCase()];
     if(ex){let ch=false;const set=(i,v)=>{if(v!==""&&v!==ex[i]){ex[i]=v;ch=true;}};
-      set(0,reg);set(1,normName(g("ts")));set(3,up(g("dealer")));set(4,up(g("agency")));set(7,g("addr"));
+      if(!FROM_INV){set(0,reg);set(1,normName(g("ts")));}set(3,up(g("dealer")));set(4,up(g("agency")));set(7,g("addr"));
       if(hasLoc&&(ex[5]!==lat||ex[6]!==lng)){ex[5]=lat;ex[6]=lng;ch=true;loc++;}
       if(ch)upd++;
+    }else if(FROM_INV){errs.push(`${name}: not in the Inventory Tool. Add it there first.`);
     }else{const ts=normName(g("ts"));if(!reg||!ts){errs.push(`${name}: new store but missing Region or Trade Supervisor`);return;}
       const row=[reg,ts,name,up(g("dealer")),up(g("agency"))||"PT",hasLoc?lat:"",hasLoc?lng:"",g("addr")];next.push(row);by[name.toLowerCase()]=row;add++;}
   });
