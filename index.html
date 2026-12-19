@@ -125,6 +125,12 @@ select option:disabled{color:#9aa7ad}
 .seg button[data-s="I"][aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 .seg button[data-s="O"][aria-pressed="true"]{background:var(--old-soft);border-color:var(--old);color:var(--old)}
 .extra{display:flex;gap:8px;align-items:center}
+.inc{display:grid;gap:8px;border:1px solid var(--bad);background:var(--bad-soft);border-radius:8px;padding:8px 10px}
+.incr{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--bad)}
+.incr select{padding:8px 10px;font-size:13.5px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--fg);width:100%}
+.inc input[type=text]{padding:8px 10px;font-size:13.5px;width:100%;box-sizing:border-box}
+.inc .yn{color:var(--bad)}
+.row.missing .incr select:invalid,.row.missing .incr:has(option[value=""]:checked) select{outline:2px dashed var(--bad);outline-offset:3px}
 .av{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media (max-width:420px){.av{grid-template-columns:1fr}}
 .yn{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
@@ -241,7 +247,7 @@ td img{width:40px;height:40px;object-fit:cover;border-radius:5px;display:block}
       <span style="--c:var(--bad)">Incomplete</span>
       <span style="--c:var(--old)">CTN/EOL (not scored)</span>
     </div>
-    <div class="meta" style="margin-bottom:8px"><b>No POSM Stock</b> = the POSM is missing because the warehouse has no POSM stock to deploy. It is not about the unit or model being out of stock.<br>A live camera photo is required for Incomplete and No POSM Stock.</div>
+    <div class="meta" style="margin-bottom:8px"><b>No POSM Stock</b> = the POSM is missing because the warehouse has no POSM stock to deploy. It is not about the unit or model being out of stock.<br>A live camera photo is required for Incomplete and No POSM Stock. For <b>Incomplete</b>, also pick the <b>reason why</b> and answer if it is <b>already requested in RMAS</b>.</div>
     <div class="models" id="modelList"></div>
   </section>
 
@@ -287,6 +293,12 @@ const catOf=k=>{const[bu,code]=k.split("|");return((MODELS[bu]||[]).find(m=>m[0]
 const isTV=k=>k.startsWith("AV|")&&catOf(k)==="VIDEO";
 const avMissing=(k,e)=>isTV(k)&&(!e.tvbg||!e.spop);
 const NEEDS_PHOTO=s=>s==="N"||s==="I";
+/* Incomplete: reason why (replaces Remarks) + whether it is already requested in RMAS */
+const INC_REASONS=["Damaged / worn out","Missing / lost in store","Not delivered to store","Not yet installed","Store / dealer did not allow","No space / fixture issue","Wrong POSM delivered","Other"];
+const incReasonTxt=e=>e.reason==="Other"?(e.reasonTx||"").trim()?"Other: "+(e.reasonTx||"").trim():"":e.reason||"";
+const incMissing=e=>e.s==="I"&&(!incReasonTxt(e)||!e.rmas);
+// saved text back to the form fields (for "your last answers")
+const incFromTxt=t=>{t=String(t||"");if(!t)return{reason:"",reasonTx:""};if(INC_REASONS.includes(t))return{reason:t,reasonTx:""};return{reason:"Other",reasonTx:t.replace(/^Other:\s*/,"")};};
 
 /* ===== OFFLINE STORAGE (IndexedDB, with in-memory fallback) ===== */
 // v2 adds a "draft" store: the unfinished form is auto-saved so answers survive a page reload
@@ -547,7 +559,7 @@ function loadLast(last){
     if(i.status==="ND"){if(BUS.some(b=>b.k===i.bu))noDisp[i.bu]=true;return;}
     if(!has(i.bu,i.code)||!ST[i.status])return; // model removed from the list since then
     // Photos are never carried over: Incomplete / No POSM Stock needs a fresh photo from this visit
-    entries[i.bu+"|"+i.code]={s:i.status,r:i.remarks||"",photo:"",tvbg:i.tvbg||"",spop:i.spop||""};
+    entries[i.bu+"|"+i.code]={s:i.status,r:i.remarks||"",photo:"",tvbg:i.tvbg||"",spop:i.spop||"",...incFromTxt(i.reason),rmas:i.rmas||""};
   });
   $("storeRemarks").value=last.remarks||"";
   prefill={sig:ansSig(),at:last.at,ts:last.ts};
@@ -639,7 +651,12 @@ function rowHtml(c,d,bu){
       <label class="mname" for="cb_${id}">${esc(c)}${d?`<small>${esc(d)}</small>`:""}</label>
       ${en?`<div class="detail"><div class="seg">${Object.keys(ST).map(s=>`<button type="button" data-s="${s}" aria-pressed="${en.s===s}">${ST_SHORT[s]}</button>`).join("")}</div>
       ${isTV(k)?`<div class="av">${AV_CHECKS.map(([f,l])=>`<div class="yn"><span>${l}</span>${["Yes","No"].map(v=>`<button type="button" data-f="${f}" data-v="${v}" aria-pressed="${en[f]===v}">${v}</button>`).join("")}</div>`).join("")}</div>`:""}
-      <div class="extra">${cam}<input type="text" id="rm_${id}" placeholder="Remarks" value="${esc(en.r)}"></div></div>`:""}
+      ${en.s==="I"?`<div class="inc">
+        <label class="incr"><span>Reason why incomplete</span><select data-f="reason" id="rs_${id}"><option value="">Select the reason…</option>${INC_REASONS.map(r=>`<option${en.reason===r?" selected":""}>${esc(r)}</option>`).join("")}</select></label>
+        ${en.reason==="Other"?`<input type="text" data-f="reasonTx" id="rt_${id}" placeholder="Type the reason" value="${esc(en.reasonTx||"")}">`:""}
+        <div class="yn"><span>Already requested in RMAS?</span>${["Yes","No"].map(v=>`<button type="button" data-f="rmas" data-v="${v}" aria-pressed="${en.rmas===v}">${v}</button>`).join("")}</div>
+      </div><div class="extra">${cam}</div>`
+      :`<div class="extra">${cam}<input type="text" data-f="r" id="rm_${id}" placeholder="Remarks" value="${esc(en.r)}"></div>`}</div>`:""}
     </div>`;
 }
 // Fast path: redraw just one model row plus the small summaries (BU buttons, No display button, tally)
@@ -664,7 +681,9 @@ $("modelList").addEventListener("click",e=>{const y=e.target.closest(".yn button
   const k=y.closest(".row").dataset.k;entries[k][y.dataset.f]=y.dataset.v;updateRow(k,`.yn button[data-f="${y.dataset.f}"][data-v="${y.dataset.v}"]`);});
 $("modelList").addEventListener("click",e=>{const b=e.target.closest(".seg button");if(!b)return;
   const k=b.closest(".row").dataset.k;entries[k].s=b.dataset.s;if(!NEEDS_PHOTO(b.dataset.s))entries[k].photo="";updateRow(k,`.seg button[data-s="${b.dataset.s}"]`);});
-$("modelList").addEventListener("input",e=>{if(e.target.type!=="text")return;entries[e.target.closest(".row").dataset.k].r=e.target.value;saveDraft();});
+$("modelList").addEventListener("input",e=>{if(e.target.type!=="text")return;entries[e.target.closest(".row").dataset.k][e.target.dataset.f||"r"]=e.target.value;renderTally();});
+$("modelList").addEventListener("change",e=>{const t=e.target;if(t.tagName!=="SELECT"||t.dataset.f!=="reason")return;
+  const k=t.closest(".row").dataset.k;entries[k].reason=t.value;updateRow(k,t.value==="Other"?'input[data-f="reasonTx"]':'select[data-f="reason"]');});
 let searchT;$("search").oninput=()=>{clearTimeout(searchT);searchT=setTimeout(renderModels,120);};
 $("noDisp").onclick=()=>{if(Object.keys(entries).some(k=>k.startsWith(sel.bu+"|")))return;noDisp[sel.bu]=!noDisp[sel.bu];
   if(noDisp[sel.bu]){const nx=BUS.map(b=>b.k).find(b=>!noDisp[b]&&!Object.keys(entries).some(k=>k.startsWith(b+"|")));if(nx&&nx!==sel.bu)toast(`${sel.bu} marked as no display. Next: ${nx}.`);}
@@ -682,8 +701,8 @@ function counts(list){const c={C:0,N:0,I:0,O:0,_:0};list.forEach(e=>c[e.s||e.sta
 function pct(c){const d=c.C+c.N+c.I;return d?Math.round((c.C+c.N)/d*100):null;}
 
 function renderTally(){
-  const v=Object.values(entries),c=counts(v),noPhoto=v.filter(e=>NEEDS_PHOTO(e.s)&&!e.photo).length,avNo=Object.entries(entries).filter(([k,e])=>avMissing(k,e)).length;
-  $("tally").innerHTML=v.length?`<b>${v.length} model${v.length>1?"s":""}</b><b class="c">${c.C} C</b><b class="n">${c.N} No POSM</b><b class="i">${c.I} I</b>${c.O?`<b class="o">${c.O} CTN/EOL</b>`:""}${c._?`<b>${c._} no status</b>`:""}${noPhoto?`<b class="i">${noPhoto} need photo</b>`:""}${avNo?`<b class="i">${avNo} need TVBG/SPOP</b>`:""}`
+  const v=Object.values(entries),c=counts(v),noPhoto=v.filter(e=>NEEDS_PHOTO(e.s)&&!e.photo).length,avNo=Object.entries(entries).filter(([k,e])=>avMissing(k,e)).length,incNo=v.filter(incMissing).length;
+  $("tally").innerHTML=v.length?`<b>${v.length} model${v.length>1?"s":""}</b><b class="c">${c.C} C</b><b class="n">${c.N} No POSM</b><b class="i">${c.I} I</b>${c.O?`<b class="o">${c.O} CTN/EOL</b>`:""}${c._?`<b>${c._} no status</b>`:""}${noPhoto?`<b class="i">${noPhoto} need photo</b>`:""}${avNo?`<b class="i">${avNo} need TVBG/SPOP</b>`:""}${incNo?`<b class="i">${incNo} need reason / RMAS</b>`:""}`
     :`<b style="color:var(--muted)">No models ticked yet</b>`;
   const un=unanswered();if(sel.store&&un.length)$("tally").innerHTML+=`<b class="i">${un.join(", ")} not answered</b>`;
   $("submit").disabled=!sel.store||submitting;
@@ -703,15 +722,15 @@ $("submit").onclick=async()=>{
   const un=unanswered();
   if(un.length){sel.bu=un[0];onlyOn=false;render();$("buBtns").scrollIntoView({block:"center",behavior:"smooth"});
     toast(`Answer ${un.join(", ")} first: tick the models on display, or tap “No ${un[0]} display”.`);return;}
-  const bad=Object.entries(entries).filter(([k,e])=>!e.s||(NEEDS_PHOTO(e.s)&&!e.photo)||avMissing(k,e)).map(([k])=>k);
+  const bad=Object.entries(entries).filter(([k,e])=>!e.s||(NEEDS_PHOTO(e.s)&&!e.photo)||avMissing(k,e)||incMissing(e)).map(([k])=>k);
   if(bad.length){
     sel.bu=bad[0].split("|")[0];onlyOn=false;$("onlyOn").setAttribute("aria-pressed",false);$("onlyOn").textContent="Show checked only";render();
     document.querySelectorAll(".row").forEach(r=>{if(bad.includes(r.dataset.k))r.classList.add("missing")});
-    toast(`${bad.length} model${bad.length>1?"s":""} not finished: add a status, a photo for Incomplete or No POSM Stock, and TVBG and SPOP/EPOP for TVs.`);
+    toast(`${bad.length} model${bad.length>1?"s":""} not finished: add a status, a photo for Incomplete or No POSM Stock, the reason and RMAS request for Incomplete, and TVBG and SPOP/EPOP for TVs.`);
     const f=document.querySelector(".row.missing");f&&f.scrollIntoView({block:"center",behavior:"smooth"});return;
   }
   const items=Object.entries(entries).map(([k,e])=>{const[bu,code]=k.split("|");
-    return{bu,code,desc:(MODELS[bu].find(m=>m[0]===code)||[])[1]||"",cat:catOf(k),status:e.s,remarks:e.r.trim(),photo:e.photo||"",photoAt:e.photoAt||"",tvbg:isTV(k)?e.tvbg||"":"",spop:isTV(k)?e.spop||"":""}});
+    return{bu,code,desc:(MODELS[bu].find(m=>m[0]===code)||[])[1]||"",cat:catOf(k),status:e.s,remarks:e.s==="I"?"":(e.r||"").trim(),reason:e.s==="I"?incReasonTxt(e):"",rmas:e.s==="I"?e.rmas||"":"",photo:e.photo||"",photoAt:e.photoAt||"",tvbg:isTV(k)?e.tvbg||"":"",spop:isTV(k)?e.spop||"":""}});
   BUS.forEach(b=>{if(noDisp[b.k])items.push({bu:b.k,code:"",desc:"",cat:"",status:"ND",remarks:"No display",photo:"",photoAt:"",tvbg:"",spop:""});});
   const rep={id:Date.now(),at:new Date().toISOString(),region:sel.region,ts:sel.ts,store:sel.store,dealer:storeInfo()[3]||"",agency:storeInfo()[4]||"",grade:sel.grade,prom:sel.prom,remarks:$("storeRemarks").value.trim(),items,sync:"pending",
     loc:stt==="in"?`Inside ${RADIUS_M}m`:stt==="ovr"?`Manual pick: ${ovr.reason}`:"No store location",distM:(stt==="in"||stt==="ovr")&&storeDist(si)!=null?Math.round(storeDist(si)):"",
@@ -792,13 +811,13 @@ function renderHist(){
       <div class="chips"><span class="chip ${r.sync==="sent"?"sent":"pending"}">${r.sync==="sent"?"Sent to RMAS":"Not sent yet – waiting to send"}</span>${r.sync!=="sent"&&r.lastError&&r.lastError!=="network"?`<span class="chip I">${esc(r.lastError)}</span>`:""}
       ${c.C?`<span class="chip C">${c.C} Complete</span>`:""}${c.N?`<span class="chip N">${c.N} No POSM Stock</span>`:""}${c.I?`<span class="chip I">${c.I} Incomplete</span>`:""}${c.O?`<span class="chip O">${c.O} CTN/EOL</span>`:""}</div>
       ${r.remarks?`<div class="meta">Remarks: ${esc(r.remarks)}</div>`:""}
-      <details><summary>View details</summary><div class="tbl"><table><tr><th>BU</th><th>Model</th><th>Status</th><th>TVBG</th><th>SPOP/EPOP</th><th>Photo</th><th>Remarks</th></tr>
-      ${r.items.map(i=>`<tr><td>${i.bu}</td><td>${esc(i.code)}</td><td><span class="chip ${i.status}">${ST_SHORT[i.status]}</span></td><td>${i.tvbg||""}</td><td>${i.spop||""}</td><td>${i.photo?`<img src="${i.photo}" alt="">`:i.hadPhoto?"Sent":""}</td><td>${esc(i.remarks)}</td></tr>`).join("")}</table></div></details></div>`}).join("")
+      <details><summary>View details</summary><div class="tbl"><table><tr><th>BU</th><th>Model</th><th>Status</th><th>TVBG</th><th>SPOP/EPOP</th><th>Photo</th><th>Reason / Remarks</th></tr>
+      ${r.items.map(i=>`<tr><td>${i.bu}</td><td>${esc(i.code)}</td><td><span class="chip ${i.status}">${ST_SHORT[i.status]}</span></td><td>${i.tvbg||""}</td><td>${i.spop||""}</td><td>${i.photo?`<img src="${i.photo}" alt="">`:i.hadPhoto?"Sent":""}</td><td>${i.status==="I"&&i.reason?`${esc(i.reason)}${i.rmas?`<br><small>RMAS request: ${i.rmas==="Yes"?"Requested":"Not yet"}</small>`:""}`:esc(i.remarks)}</td></tr>`).join("")}</table></div></details></div>`}).join("")
     :`<div class="step empty">No reports submitted yet. Each store's score will show here: (Complete + No POSM Stock) ÷ (Complete + No POSM Stock + Incomplete). CTN/EOL isn't scored.</div>`;
 }
 $("copyCsv").onclick=()=>{
-  const rows=[["Date","Region","Trade Supervisor","Store","Dealer","Agency","Store Grade","Promoter","BU","Category","Model","Description","Status","TVBG","SPOP/EPOP","Has Photo","Model Remarks","Store Remarks","Sync"]];
-  reports.forEach(r=>r.items.forEach(i=>rows.push([r.at,r.region,r.ts,r.store,r.dealer||"",r.agency||"",r.grade||"",r.prom||"",i.bu,i.cat||"",i.code,i.desc,ST[i.status]||ST_SHORT[i.status]||i.status,i.tvbg||"",i.spop||"",(i.photo||i.hadPhoto)?"Yes":"",i.remarks,r.remarks,r.sync])));
+  const rows=[["Date","Region","Trade Supervisor","Store","Dealer","Agency","Store Grade","Promoter","BU","Category","Model","Description","Status","TVBG","SPOP/EPOP","Has Photo","Model Remarks","Incomplete Reason","Requested in RMAS","Store Remarks","Sync"]];
+  reports.forEach(r=>r.items.forEach(i=>rows.push([r.at,r.region,r.ts,r.store,r.dealer||"",r.agency||"",r.grade||"",r.prom||"",i.bu,i.cat||"",i.code,i.desc,ST[i.status]||ST_SHORT[i.status]||i.status,i.tvbg||"",i.spop||"",(i.photo||i.hadPhoto)?"Yes":"",i.remarks,i.reason||"",i.rmas||"",r.remarks,r.sync])));
   const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
   navigator.clipboard.writeText(csv).then(()=>toast("Copied. Paste it into Excel or Google Sheets."),()=>toast("Can't copy on this device."));
 };
